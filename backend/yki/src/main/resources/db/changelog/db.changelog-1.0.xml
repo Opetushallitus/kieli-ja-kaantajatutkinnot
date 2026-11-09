@@ -960,4 +960,11 @@ $$ LANGUAGE plpgsql
             ON registration (identity_id);
         ]]></sql>
     </changeSet>
+
+    <changeSet id="2026-11-09-insert-participant-onr-sync-owner" author="saku-koodari">
+        <insert tableName="runtime_flag">
+            <column name="name" value="participant_onr_sync.owner"/>
+            <column name="value" value="LEGACY"/>
+        </insert>
+    </changeSet>
 </databaseChangeLog>
