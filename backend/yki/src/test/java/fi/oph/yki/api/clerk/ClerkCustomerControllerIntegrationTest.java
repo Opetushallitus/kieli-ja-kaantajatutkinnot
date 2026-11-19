@@ -34,8 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The clerk customer search from the database to the JSON. The clerk UI's Cypress tests use MSW
  * fixtures with the same field names (frontend/packages/yki/clerk/src/tests/msw/fixtures/
- * customersSearch.ts), so together the two cover the whole path. Each test runs in a transaction
- * that is rolled back.
+ * customersSearch.ts), so together the two cover the whole path.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -127,7 +126,16 @@ class ClerkCustomerControllerIntegrationTest {
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.totalElements").value(1))
       .andExpect(jsonPath("$.content[0].person.oid").value(NOT_INDIVIDUALISED_OID))
-      .andExpect(jsonPath("$.content[0].person.individualised").value(false));
+      .andExpect(jsonPath("$.content[0].person.individualised").value(false))
+      // application.yaml: app.henkilo-ui.url is untuva unless henkilo-ui-url is set.
+      .andExpect(
+        jsonPath("$.content[0].person.onrUrl")
+          .value(
+            "https://virkailija.untuvaopintopolku.fi/henkilo-ui/oppija/" +
+            NOT_INDIVIDUALISED_OID +
+            "?permissionCheckService=YKI"
+          )
+      );
   }
 
   @Test
