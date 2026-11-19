@@ -122,7 +122,7 @@ describe('ClerkCustomerDetailsPage', () => {
     cy.findByRole('link', { name: 'oppijanumerorekisterissä' }).should(
       'have.attr',
       'href',
-      `https://virkailija.opintopolku.fi/henkilo-ui/oppija/${oid}?permissionCheckService=YKI`,
+      `https://virkailija.untuvaopintopolku.fi/henkilo-ui/oppija/${oid}?permissionCheckService=YKI`,
     );
   });
 
