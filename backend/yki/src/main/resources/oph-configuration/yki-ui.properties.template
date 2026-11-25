@@ -43,6 +43,13 @@ exam-fee.keski-read={{yki_exam_session_fee_partial_read}}
 exam-fee.keski-listen={{yki_exam_session_fee_partial_listen}}
 exam-fee.keski-write={{yki_exam_session_fee_partial_write}}
 exam-fee.keski-speak={{yki_exam_session_fee_partial_speak}}
+organizer-compensation.perus={{yki_organizer_compensation_basic}}
+organizer-compensation.keski={{yki_organizer_compensation_intermediate}}
+organizer-compensation.ylin={{yki_organizer_compensation_advanced}}
+organizer-compensation.read={{yki_organizer_compensation_read}}
+organizer-compensation.listen={{yki_organizer_compensation_listen}}
+organizer-compensation.write={{yki_organizer_compensation_write}}
+organizer-compensation.speak={{yki_organizer_compensation_speak}}
 clerk.enabled = {{yki_clerk_enabled}}
 
 oauth2.issuer-uri={{yki_oauth2_issuer_uri}}

@@ -2,24 +2,26 @@ package fi.oph.yki.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.when;
 
 import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportOrganizerSummaryDTO;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRequestDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamPayment;
 import fi.oph.yki.model.ExamSession;
-import fi.oph.yki.model.FreeRegistration;
+import fi.oph.yki.model.Organizer;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Registration;
-import fi.oph.yki.model.type.PaymentState;
+import fi.oph.yki.model.type.ExamSessionType;
+import fi.oph.yki.model.type.PartialExamType;
 import fi.oph.yki.model.type.RegistrationState;
-import fi.oph.yki.repository.ExamPaymentRepository;
+import fi.oph.yki.repository.RegistrationRepository;
 import jakarta.annotation.Resource;
-import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -31,6 +33,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.env.Environment;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -44,254 +47,265 @@ public class ClerkPaymentReportServiceTest {
 
   private static final String ORGANIZER_OID = "1.2.246.562.10.99999999999";
   private static final String ORGANIZER_NAME = "Testiorganisaatio";
+  private static final String OTHER_ORGANIZER_OID = "1.2.246.562.10.88888888888";
+  private static final String OTHER_ORGANIZER_NAME = "Aakkosissa ensimmäinen";
+
+  private static final LocalDate EXAM_DATE = LocalDate.of(2026, 6, 15);
 
   @Resource
-  private ExamPaymentRepository examPaymentRepository;
+  private RegistrationRepository registrationRepository;
 
   @Resource
   private TestEntityManager testEntityManager;
+
+  @Resource
+  private Environment environment;
 
   @MockitoBean
   private OrganizationService organizationService;
 
   private ClerkPaymentReportService clerkPaymentReportService;
 
+  private int paymentCounter = 0;
+
   @BeforeEach
   public void setup() {
-    clerkPaymentReportService = new ClerkPaymentReportService(examPaymentRepository, organizationService);
-    when(organizationService.getOrganizationNames(anyCollection())).thenReturn(Map.of(ORGANIZER_OID, ORGANIZER_NAME));
+    clerkPaymentReportService =
+      new ClerkPaymentReportService(
+        registrationRepository,
+        organizationService,
+        new OrganizerCompensationService(environment)
+      );
+    when(organizationService.getOrganizationNames(anyCollection()))
+      .thenReturn(Map.of(ORGANIZER_OID, ORGANIZER_NAME, OTHER_ORGANIZER_OID, OTHER_ORGANIZER_NAME));
   }
 
   @Test
-  public void testPaidPaymentIncludedInReport() {
-    final long organizerId = createOrganizer(ORGANIZER_OID);
-    final ExamDate examDate = Factory.examDate();
-    testEntityManager.persist(examDate);
+  public void testFullExamRegistrationIsCompensatedByLevel() {
+    final Organizer organizer = persistOrganizer(ORGANIZER_OID);
+    final ExamSession examSession = persistExamSession(organizer, persistExamDate(ExamSessionType.FULL), "PERUS");
 
-    final ExamSession examSession = Factory.examSession(examDate);
-    testEntityManager.persist(examSession);
-    setOrganizerOnExamSession(examSession.getId(), organizerId);
-
-    final Person person = Factory.person();
+    final Person person = persistPerson("1.2.3.4.5", "Henkilö", "Testi");
     person.setEmail("test@example.com");
-    testEntityManager.persist(person);
-
-    final Registration registration = Factory.registration(person);
-    registration.setExamSession(examSession);
-    registration.setState(RegistrationState.COMPLETED);
-    testEntityManager.persist(registration);
-
-    final ExamPayment payment = createExamPayment(
-      registration,
-      new BigDecimal("15300"),
-      "YKI-EXAM-1-1-test-uuid",
-      LocalDateTime.of(2026, 3, 15, 10, 30, 0)
+    final Registration registration = persistRegistration(
+      person,
+      examSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.ALL_PARTS
     );
-    testEntityManager.persist(payment);
+    persistPayment(registration, "YKI-EXAM-1", LocalDateTime.of(2026, 3, 15, 10, 30, 0));
 
-    testEntityManager.flush();
-    testEntityManager.clear();
+    final ClerkPaymentReportDTO report = getPaymentReport();
 
-    final List<ClerkPaymentReportRowDTO> result = clerkPaymentReportService.getPaymentReport(
-      LocalDate.of(2026, 3, 1),
-      LocalDate.of(2026, 3, 31)
-    );
-
-    assertEquals(1, result.size());
-    final ClerkPaymentReportRowDTO row = result.get(0);
+    assertEquals(1, report.rows().size());
+    final ClerkPaymentReportRowDTO row = report.rows().get(0);
     assertEquals(ORGANIZER_NAME, row.organizer());
     assertEquals("Henkilö", row.lastName());
     assertEquals("Testi", row.firstName());
     assertEquals("test@example.com", row.email());
-    assertEquals(LocalDate.of(2026, 6, 15), row.examDate());
+    assertEquals("2026-03-15 10:30:00", row.paidAt());
+    assertEquals(EXAM_DATE, row.examDate());
     assertNull(row.originalExamDate());
     assertEquals("suomi", row.examLanguage());
     assertEquals("Perustaso", row.examLevel());
-    assertEquals("153,00", row.amount());
-    assertEquals("YKI-EXAM-1-1-test-uuid", row.reference());
-    assertNull(row.frSource());
+    assertSubtests(row, 1, 1, 1, 1);
+    assertEquals("YKI-EXAM-1", row.reference());
+    assertAmount("100", row.organizerCompensation());
   }
 
   @Test
-  public void testFreeRegistrationIncludedInReport() {
-    final long organizerId = createOrganizer(ORGANIZER_OID);
-    final ExamDate examDate = Factory.examDate();
-    testEntityManager.persist(examDate);
+  public void testRegistrationsOfOnePersonInOneExamSessionAreOneRow() {
+    final Organizer organizer = persistOrganizer(ORGANIZER_OID);
+    final ExamSession examSession = persistExamSession(organizer, persistExamDate(ExamSessionType.READ_SPEAK), "KESKI");
 
-    final ExamSession examSession = Factory.examSession(examDate);
-    testEntityManager.persist(examSession);
-    setOrganizerOnExamSession(examSession.getId(), organizerId);
-
-    final Person person = Factory.person();
-    person.setEmail("free@example.com");
-    testEntityManager.persist(person);
-
-    final Registration registration = Factory.registration(person);
-    registration.setExamSession(examSession);
-    registration.setState(RegistrationState.COMPLETED);
-    testEntityManager.persist(registration);
-
-    final FreeRegistration freeRegistration = Factory.freeRegistration(registration);
-    testEntityManager.persist(freeRegistration);
-
-    testEntityManager.flush();
-
-    testEntityManager
-      .getEntityManager()
-      .createNativeQuery("UPDATE free_registration SET created_at = :createdAt WHERE free_registration_id = :id")
-      .setParameter("createdAt", LocalDateTime.of(2026, 3, 15, 10, 0, 0))
-      .setParameter("id", freeRegistration.getId())
-      .executeUpdate();
-
-    testEntityManager.clear();
-
-    final List<ClerkPaymentReportRowDTO> result = clerkPaymentReportService.getPaymentReport(
-      LocalDate.of(2026, 3, 1),
-      LocalDate.of(2026, 3, 31)
+    final Person person = persistPerson("1.2.3.4.5", "Henkilö", "Testi");
+    final Registration read = persistRegistration(
+      person,
+      examSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.READ
     );
+    final Registration speak = persistRegistration(
+      person,
+      examSession,
+      RegistrationState.PAID_AND_CANCELLED,
+      PartialExamType.SPEAK
+    );
+    persistPayment(read, "YKI-EXAM-READ", LocalDateTime.of(2026, 3, 15, 10, 0, 0));
+    persistPayment(speak, "YKI-EXAM-SPEAK", LocalDateTime.of(2026, 3, 16, 11, 0, 0));
 
-    assertEquals(1, result.size());
-    final ClerkPaymentReportRowDTO row = result.get(0);
-    assertEquals(ORGANIZER_NAME, row.organizer());
-    assertEquals("0,00", row.amount());
-    assertEquals("KOSKI", row.frSource());
-    assertEquals(true, row.frMatriculationExam());
-    assertEquals(false, row.frIsForeign());
+    final ClerkPaymentReportDTO report = getPaymentReport();
+
+    assertEquals(1, report.rows().size());
+    final ClerkPaymentReportRowDTO row = report.rows().get(0);
+    assertSubtests(row, 1, 0, 1, 0);
+    assertEquals("2026-03-15 10:00:00, 2026-03-16 11:00:00", row.paidAt());
+    assertEquals("YKI-EXAM-READ, YKI-EXAM-SPEAK", row.reference());
+    assertAmount("75", row.organizerCompensation());
+
+    assertEquals(1, report.organizerSummaries().size());
+    final ClerkPaymentReportOrganizerSummaryDTO summary = report.organizerSummaries().get(0);
+    assertEquals(ORGANIZER_NAME, summary.organizer());
+    assertEquals(2, summary.registrationCount());
+    assertAmount("75", summary.organizerCompensation());
   }
 
   @Test
-  public void testPaymentOutsideDateRangeExcluded() {
-    final long organizerId = createOrganizer(ORGANIZER_OID);
-    final ExamDate examDate = Factory.examDate();
-    testEntityManager.persist(examDate);
+  public void testRegistrationWithSeveralPaymentsIsCompensatedOnce() {
+    final Organizer organizer = persistOrganizer(ORGANIZER_OID);
+    final ExamSession examSession = persistExamSession(organizer, persistExamDate(ExamSessionType.FULL), "KESKI");
 
-    final ExamSession examSession = Factory.examSession(examDate);
-    testEntityManager.persist(examSession);
-    setOrganizerOnExamSession(examSession.getId(), organizerId);
-
-    final Person person = Factory.person();
-    testEntityManager.persist(person);
-
-    final Registration registration = Factory.registration(person);
-    registration.setExamSession(examSession);
-    registration.setState(RegistrationState.COMPLETED);
-    testEntityManager.persist(registration);
-
-    testEntityManager.persist(
-      createExamPayment(
-        registration,
-        new BigDecimal("15300"),
-        "YKI-EXAM-outside-range",
-        LocalDateTime.of(2026, 2, 15, 10, 0, 0)
-      )
+    final Registration registration = persistRegistration(
+      persistPerson("1.2.3.4.5", "Henkilö", "Testi"),
+      examSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.ALL_PARTS
     );
+    persistPayment(registration, "YKI-EXAM-1", LocalDateTime.of(2026, 3, 15, 10, 0, 0));
+    persistPayment(registration, "YKI-EXAM-2", LocalDateTime.of(2026, 3, 15, 10, 5, 0));
 
-    testEntityManager.flush();
-    testEntityManager.clear();
+    final ClerkPaymentReportDTO report = getPaymentReport();
 
-    final List<ClerkPaymentReportRowDTO> result = clerkPaymentReportService.getPaymentReport(
-      LocalDate.of(2026, 3, 1),
-      LocalDate.of(2026, 3, 31)
-    );
-
-    assertTrue(result.isEmpty());
+    assertEquals(1, report.rows().size());
+    assertEquals("YKI-EXAM-1, YKI-EXAM-2", report.rows().get(0).reference());
+    assertAmount("110", report.rows().get(0).organizerCompensation());
+    assertEquals(1, report.organizerSummaries().get(0).registrationCount());
+    assertAmount("110", report.organizerSummaries().get(0).organizerCompensation());
   }
 
   @Test
-  public void testSortingByOrganizerThenLastNameThenFirstName() {
-    final long organizerId = createOrganizer(ORGANIZER_OID);
-    final ExamDate examDate = Factory.examDate();
-    testEntityManager.persist(examDate);
+  public void testRowsAndOrganizerSummariesAreSortedAndSummedByOrganizer() {
+    final Organizer organizer = persistOrganizer(ORGANIZER_OID);
+    final Organizer otherOrganizer = persistOrganizer(OTHER_ORGANIZER_OID);
+    final ExamDate examDate = persistExamDate(ExamSessionType.LISTEN_WRITE);
+    final ExamSession examSession = persistExamSession(organizer, examDate, "KESKI");
+    final ExamSession otherExamSession = persistExamSession(otherOrganizer, examDate, "KESKI");
 
-    final ExamSession examSession = Factory.examSession(examDate);
-    testEntityManager.persist(examSession);
-    setOrganizerOnExamSession(examSession.getId(), organizerId);
-
-    final Person personB = new Person();
-    personB.setOid("1.2.3.4.6");
-    personB.setFirstName("Bertta");
-    personB.setLastName("Virtanen");
-    testEntityManager.persist(personB);
-
-    final Person personA = new Person();
-    personA.setOid("1.2.3.4.7");
-    personA.setFirstName("Anna");
-    personA.setLastName("Korhonen");
-    testEntityManager.persist(personA);
-
-    final Registration regB = Factory.registration(personB);
-    regB.setExamSession(examSession);
-    regB.setState(RegistrationState.COMPLETED);
-    testEntityManager.persist(regB);
-
-    final Registration regA = Factory.registration(personA);
-    regA.setExamSession(examSession);
-    regA.setState(RegistrationState.COMPLETED);
-    testEntityManager.persist(regA);
-
-    testEntityManager.persist(
-      createExamPayment(regB, new BigDecimal("15300"), "YKI-EXAM-B", LocalDateTime.of(2026, 3, 10, 10, 0, 0))
+    persistRegistration(
+      persistPerson("1.2.3.4.6", "Virtanen", "Bertta"),
+      examSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.ALL_PARTS
     );
-    testEntityManager.persist(
-      createExamPayment(regA, new BigDecimal("15300"), "YKI-EXAM-A", LocalDateTime.of(2026, 3, 10, 11, 0, 0))
+    persistRegistration(
+      persistPerson("1.2.3.4.7", "Korhonen", "Anna"),
+      examSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.LISTEN
+    );
+    persistRegistration(
+      persistPerson("1.2.3.4.8", "Mäkinen", "Cecilia"),
+      otherExamSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.WRITE
     );
 
+    final ClerkPaymentReportDTO report = getPaymentReport();
+
+    assertEquals(
+      List.of("Mäkinen", "Korhonen", "Virtanen"),
+      report.rows().stream().map(ClerkPaymentReportRowDTO::lastName).toList()
+    );
+    assertSubtests(report.rows().get(0), 0, 0, 0, 1);
+    assertSubtests(report.rows().get(1), 0, 1, 0, 0);
+    assertSubtests(report.rows().get(2), 0, 1, 0, 1);
+    assertNull(report.rows().get(2).paidAt());
+    assertNull(report.rows().get(2).reference());
+
+    assertEquals(2, report.organizerSummaries().size());
+    final ClerkPaymentReportOrganizerSummaryDTO otherSummary = report.organizerSummaries().get(0);
+    assertEquals(OTHER_ORGANIZER_NAME, otherSummary.organizer());
+    assertEquals(1, otherSummary.registrationCount());
+    assertAmount("40", otherSummary.organizerCompensation());
+    final ClerkPaymentReportOrganizerSummaryDTO summary = report.organizerSummaries().get(1);
+    assertEquals(ORGANIZER_NAME, summary.organizer());
+    assertEquals(2, summary.registrationCount());
+    assertAmount("93", summary.organizerCompensation());
+  }
+
+  private ClerkPaymentReportDTO getPaymentReport() {
     testEntityManager.flush();
     testEntityManager.clear();
 
-    final List<ClerkPaymentReportRowDTO> result = clerkPaymentReportService.getPaymentReport(
-      LocalDate.of(2026, 3, 1),
-      LocalDate.of(2026, 3, 31)
+    return clerkPaymentReportService.getPaymentReport(
+      ClerkPaymentReportRequestDTO.builder().from(EXAM_DATE).to(EXAM_DATE).build()
     );
-
-    assertEquals(2, result.size());
-    assertEquals("Korhonen", result.get(0).lastName());
-    assertEquals("Virtanen", result.get(1).lastName());
   }
 
-  private static int paymentCounter = 0;
-
-  private static ExamPayment createExamPayment(
-    final Registration registration,
-    final BigDecimal amount,
-    final String reference,
-    final LocalDateTime paidAt
+  private static void assertSubtests(
+    final ClerkPaymentReportRowDTO row,
+    final int read,
+    final int listen,
+    final int speak,
+    final int write
   ) {
+    assertEquals(read, row.partialExamRead());
+    assertEquals(listen, row.partialExamListen());
+    assertEquals(speak, row.partialExamSpeak());
+    assertEquals(write, row.partialExamWrite());
+  }
+
+  private static void assertAmount(final String expected, final BigDecimal actual) {
+    assertEquals(0, new BigDecimal(expected).compareTo(actual), "expected " + expected + " but was " + actual);
+  }
+
+  private Organizer persistOrganizer(final String oid) {
+    final Organizer organizer = Factory.organizer();
+    organizer.setOid(oid);
+
+    return testEntityManager.persist(organizer);
+  }
+
+  private ExamDate persistExamDate(final ExamSessionType examSessionType) {
+    final ExamDate examDate = Factory.examDate();
+    examDate.setExamDate(EXAM_DATE);
+    examDate.setExamType(examSessionType);
+
+    return testEntityManager.persist(examDate);
+  }
+
+  private ExamSession persistExamSession(final Organizer organizer, final ExamDate examDate, final String level) {
+    final ExamSession examSession = Factory.examSession(examDate);
+    examSession.setOrganizer(organizer);
+    examSession.setType(examDate.getExamType());
+    examSession.setLevel(level);
+    examSession.setMaxParticipantsReadListen(20);
+    examSession.setMaxParticipantsSpeakWrite(20);
+
+    return testEntityManager.persist(examSession);
+  }
+
+  private Person persistPerson(final String oid, final String lastName, final String firstName) {
+    final Person person = Factory.person();
+    person.setOid(oid);
+    person.setLastName(lastName);
+    person.setFirstName(firstName);
+
+    return testEntityManager.persist(person);
+  }
+
+  private Registration persistRegistration(
+    final Person person,
+    final ExamSession examSession,
+    final RegistrationState state,
+    final PartialExamType partialExamType
+  ) {
+    final Registration registration = Factory.registration(person);
+    registration.setExamSession(examSession);
+    registration.setState(state);
+    registration.setPartialExamType(partialExamType);
+
+    return testEntityManager.persist(registration);
+  }
+
+  private void persistPayment(final Registration registration, final String reference, final LocalDateTime paidAt) {
     paymentCounter++;
-    final ExamPayment payment = new ExamPayment();
-    payment.setState(PaymentState.PAID);
-    payment.setRegistration(registration);
-    payment.setAmount(amount);
+    final ExamPayment payment = Factory.examPayment(registration);
     payment.setReference(reference);
     payment.setTransactionId("txn-" + paymentCounter);
     payment.setHref("https://pay.example.com/" + paymentCounter);
     payment.setPaidAt(paidAt);
-    return payment;
-  }
 
-  private long createOrganizer(final String oid) {
-    final EntityManager em = testEntityManager.getEntityManager();
-    em
-      .createNativeQuery(
-        "INSERT INTO organizer (oid, agreement_start_date, agreement_end_date) VALUES (:oid, :startDate, :endDate)"
-      )
-      .setParameter("oid", oid)
-      .setParameter("startDate", LocalDate.of(2020, 1, 1))
-      .setParameter("endDate", LocalDate.of(2030, 12, 31))
-      .executeUpdate();
-    final Number id = (Number) em
-      .createNativeQuery("SELECT id FROM organizer WHERE oid = :oid")
-      .setParameter("oid", oid)
-      .getSingleResult();
-    return id.longValue();
-  }
-
-  private void setOrganizerOnExamSession(final long examSessionId, final long organizerId) {
-    testEntityManager
-      .getEntityManager()
-      .createNativeQuery("UPDATE exam_session SET organizer_id = :organizerId WHERE id = :examSessionId")
-      .setParameter("organizerId", organizerId)
-      .setParameter("examSessionId", examSessionId)
-      .executeUpdate();
+    testEntityManager.persist(payment);
   }
 }

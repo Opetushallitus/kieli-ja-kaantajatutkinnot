@@ -438,9 +438,10 @@
         }
       },
       "clerkPaymentReport": {
-        "description": "Valitse alta päivämäärät joiden ajalta haluat tarkastella toteutuneita tutkintomaksuja. Oletusarvoisesti valittuna on koko edellinen kuukausi. Huomaathan, että mahdollisesti jälkikäteen palautetut tutkintomaksut näkyvät edelleen raportissa maksettuina.",
+        "description": "Valitse alta tutkintopäivät, joiden ajalta haluat tarkastella järjestäjien laskutusoikeutta. Oletusarvoisesti valittuna on koko edellinen kuukausi. Voit rajata raporttia myös järjestäjän mukaan. Raportilla ovat maksetut ilmoittautumiset, myös maksun jälkeen perutut. Maksuttomat ilmoittautumiset eivät ole raportilla.",
         "download": "Muodosta raportti (.xlsx)",
         "from": "Mistä",
+        "organizer": "Järjestäjä",
         "title": "Tutkintomaksujen raportointi",
         "to": "Mihin",
         "toasts": {

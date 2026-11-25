@@ -421,9 +421,10 @@
         }
       },
       "clerkPaymentReport": {
-        "description": "Select the date range for which you want to view completed exam payments. By default, the entire previous month is selected. Please note that any subsequently refunded exam payments will still appear in the report as paid.",
+        "description": "Select the exam dates for which you want to view the amounts organizers have the right to invoice. By default, the entire previous month is selected. You can also limit the report by organizer. The report contains paid registrations, including those cancelled after payment. Free registrations are not in the report.",
         "download": "Generate report (.xlsx)",
         "from": "From",
+        "organizer": "Organizer",
         "title": "Exam payment reporting",
         "to": "To",
         "toasts": {

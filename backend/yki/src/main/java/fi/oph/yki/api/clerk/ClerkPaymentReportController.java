@@ -1,15 +1,15 @@
 package fi.oph.yki.api.clerk;
 
-import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRequestDTO;
 import fi.oph.yki.service.ClerkPaymentReportService;
 import fi.oph.yki.view.PaymentReportXlsxView;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
-import java.time.LocalDate;
-import java.util.List;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.view.document.AbstractXlsxView;
 
@@ -24,8 +24,8 @@ public class ClerkPaymentReportController {
 
   @GetMapping("/excel")
   @Operation(tags = TAG, summary = "Download payment report as Excel")
-  public AbstractXlsxView getPaymentReportExcel(@RequestParam final LocalDate from, @RequestParam final LocalDate to) {
-    final List<ClerkPaymentReportRowDTO> rows = clerkPaymentReportService.getPaymentReport(from, to);
-    return new PaymentReportXlsxView(rows, from, to);
+  public AbstractXlsxView getPaymentReportExcel(@ModelAttribute @Valid final ClerkPaymentReportRequestDTO request) {
+    final ClerkPaymentReportDTO report = clerkPaymentReportService.getPaymentReport(request);
+    return new PaymentReportXlsxView(report, request.from(), request.to());
   }
 }

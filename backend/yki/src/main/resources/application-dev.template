@@ -33,3 +33,12 @@ exam-fee:
   keski-listen: 43
   keski-write: 70
   keski-speak: 84
+# Example values only. The real organizer compensations are not decided yet.
+organizer-compensation:
+  perus: 100
+  keski: 110
+  ylin: 120
+  read: 25
+  listen: 25
+  write: 40
+  speak: 50

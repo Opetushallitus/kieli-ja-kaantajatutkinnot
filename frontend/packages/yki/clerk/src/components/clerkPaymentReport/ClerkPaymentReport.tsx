@@ -1,19 +1,36 @@
 import { CircularProgress, Typography } from '@mui/material';
 import { OphButton } from '@opetushallitus/oph-design-system';
 import dayjs, { Dayjs } from 'dayjs';
-import { useState } from 'react';
-import { CustomDatePicker } from 'shared/components';
-import { Severity, Variant } from 'shared/enums';
+import { SyntheticEvent, useEffect, useMemo, useState } from 'react';
+import {
+  CustomDatePicker,
+  LabeledMultipleCheckboxDropdown,
+} from 'shared/components';
+import {
+  APIResponseStatus,
+  Severity,
+  TextFieldVariant,
+  Variant,
+} from 'shared/enums';
 import { useToast } from 'shared/hooks';
+import { ComboBoxOption } from 'shared/interfaces';
 
 import { usePublicTranslation } from 'configs/i18n';
+import { useAppDispatch, useAppSelector } from 'configs/redux';
 import { APIEndpoints } from 'enums/api';
+import { loadClerkOrganizerRegistry } from 'redux/reducers/clerkOrganizer';
+import { clerkOrganizersSelector } from 'redux/selectors/clerkOrganizers';
+import { SerializationUtils } from 'utils/serialization';
 
 export const ClerkPaymentReport = () => {
   const { t } = usePublicTranslation({
     keyPrefix: 'yki.component.clerkPaymentReport',
   });
   const { showToast } = useToast();
+  const dispatch = useAppDispatch();
+  const { organizerRegistry, organizerRegistryStatus } = useAppSelector(
+    clerkOrganizersSelector,
+  );
 
   const [from, setFrom] = useState<Dayjs | null>(
     dayjs().subtract(1, 'month').startOf('month'),
@@ -21,7 +38,26 @@ export const ClerkPaymentReport = () => {
   const [to, setTo] = useState<Dayjs | null>(
     dayjs().subtract(1, 'month').endOf('month'),
   );
+  const [organizers, setOrganizers] = useState<ComboBoxOption[]>([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (organizerRegistryStatus === APIResponseStatus.NotStarted) {
+      dispatch(loadClerkOrganizerRegistry());
+    }
+  }, [dispatch, organizerRegistryStatus]);
+
+  const organizerOptions = useMemo(
+    () =>
+      organizerRegistry
+        .map((entry) => ({
+          label: entry.organization?.nimi?.fi ?? '',
+          value: entry.organizer.oid,
+        }))
+        .filter((option) => option.label)
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [organizerRegistry],
+  );
 
   const isValid = from && to && !to.isBefore(from, 'day');
 
@@ -29,9 +65,14 @@ export const ClerkPaymentReport = () => {
     if (!isValid) return;
     setLoading(true);
     try {
-      const url = `${APIEndpoints.ClerkPaymentReportExcel}?from=${from.format(
-        'YYYY-MM-DD',
-      )}&to=${to.format('YYYY-MM-DD')}`;
+      const params = SerializationUtils.serializeClerkPaymentReportExportParams(
+        {
+          from: from.format('YYYY-MM-DD'),
+          to: to.format('YYYY-MM-DD'),
+          organizers: organizers.map(({ value }) => value),
+        },
+      );
+      const url = `${APIEndpoints.ClerkPaymentReportExcel}?${params.toString()}`;
       const response = await fetch(url, {
         credentials: 'include',
         redirect: 'manual',
@@ -79,6 +120,16 @@ export const ClerkPaymentReport = () => {
           </div>
         </div>
       </div>
+      <LabeledMultipleCheckboxDropdown
+        id="payment-report-filter-organizer"
+        label={t('organizer')}
+        variant={TextFieldVariant.Outlined}
+        values={organizerOptions}
+        value={organizers}
+        onChange={(_: SyntheticEvent, newValue: ComboBoxOption[]) =>
+          setOrganizers(newValue)
+        }
+      />
       <div>
         <OphButton
           color="primary"

@@ -1,5 +1,6 @@
 package fi.oph.yki.api.dto.clerk;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.Builder;
 
@@ -14,13 +15,10 @@ public record ClerkPaymentReportRowDTO(
   LocalDate originalExamDate,
   String examLanguage,
   String examLevel,
-  String amount,
+  int partialExamRead,
+  int partialExamListen,
+  int partialExamSpeak,
+  int partialExamWrite,
   String reference,
-  String frSource,
-  Boolean frIsForeign,
-  Boolean frMatriculationExam,
-  Boolean frEb,
-  Boolean frDia,
-  Boolean frHigherEducationConcluded,
-  Boolean frHigherEducationEnrolled
+  BigDecimal organizerCompensation
 ) {}
