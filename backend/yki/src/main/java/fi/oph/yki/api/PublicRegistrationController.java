@@ -37,7 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RequiredArgsConstructor
 @RestController
-@RequestMapping(value = "/api/v2/examSession/{examSessionId}/registration", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = "/v2/api/examSession/{examSessionId}/registration", produces = MediaType.APPLICATION_JSON_VALUE)
 @ConditionalOnProperty(name = "app.v2.enabled", havingValue = "true")
 public class PublicRegistrationController {
 

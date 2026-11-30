@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RequiredArgsConstructor
 @RestController
-@RequestMapping(value = "/api/v2/payment", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(value = "/v2/api/payment", produces = MediaType.APPLICATION_JSON_VALUE)
 @ConditionalOnProperty(name = "app.v2.enabled", havingValue = "true")
 public class PublicPaymentController {
 
