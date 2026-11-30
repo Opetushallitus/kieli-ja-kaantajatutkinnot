@@ -62,10 +62,6 @@ capabilities:
   # (CI, --detach), the sandbox starts without it and yarn fails as above. A token stored after
   # sbx create is used: a stored secret "takes effect in existing local sandboxes without a restart"
   # (docs.docker.com/ai/sandboxes/configuration/credentials/).
-  # TODO: Decide whether GITHUB_REGISTRY_TOKEN is set in a sandbox created before its token is stored.
-  #   Saw: the spec sets the variable "when the credential is wired" (sandbox-kit-spec, credential@1.md); no source says if that needs a stored token at create.
-  #   Did: keep sbx-setup.sh's order (create, then store). Other: sbx stop <sandbox> after storing, so the next sbx run starts it again.
-  #   Settled by: after sbx-setup.sh, `sbx exec <sandbox> printenv GITHUB_REGISTRY_TOKEN` prints a placeholder, not an empty line.
   - type: com.docker.sandbox/credential@1
     optional: true
     description: GitHub token for the @opetushallitus npm packages
