@@ -30,7 +30,7 @@ const submitPath = APIEndpoints.SubmitRegistrationV2.replace(
   '999',
 ).replace(':registrationId', '1338');
 const paymentPath =
-  '/yki/api/v2/examSession/999/registration/1338/payment/redirect?lang=fi';
+  '/yki/v2/api/examSession/999/registration/1338/payment/redirect?lang=fi';
 const details: PublicRegistrationDetails = {
   ...registrationInitResponse,
   exam_session: examSessions.exam_sessions[0],
@@ -382,7 +382,7 @@ describe('Registration feature at /v2', () => {
     );
     cy.findByRole('button', { name: 'Tunnistaudu sähköpostilla' }).click();
     cy.get('@emailLink').should('have.been.calledOnceWithExactly', {
-      pathname: '/yki/api/v2/examSession/999/registration/1338/login-link',
+      pathname: '/yki/v2/api/examSession/999/registration/1338/login-link',
       query: { lang: 'fi' },
       body: { email: 'email-user@example.org' },
     });
