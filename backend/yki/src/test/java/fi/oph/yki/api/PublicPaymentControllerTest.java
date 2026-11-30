@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @TestPropertySource(properties = "app.v2.enabled=true")
 class PublicPaymentControllerTest {
 
-  private static final String BASE_URL = "/api/v2/payment";
+  private static final String BASE_URL = "/v2/api/payment";
   private static final String SUCCESS_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-success";
   private static final String CANCEL_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-cancel";
   private static final String ERROR_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-error";
