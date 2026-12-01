@@ -39,8 +39,8 @@ import org.springframework.test.web.servlet.MockMvc;
 @TestPropertySource(properties = "app.v2.enabled=true")
 class PublicRegistrationControllerTest {
 
-  private static final String PAYMENT_REDIRECT_URL = "/api/v2/examSession/1/registration/2/payment/redirect";
-  private static final String LOGIN_LINK_URL = "/api/v2/examSession/1/registration/2/login-link";
+  private static final String PAYMENT_REDIRECT_URL = "/v2/api/examSession/1/registration/2/payment/redirect";
+  private static final String LOGIN_LINK_URL = "/v2/api/examSession/1/registration/2/login-link";
   private static final String PAYTRAIL_URL = "https://pay.paytrail.com/pay/test";
   private static final String SUCCESS_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-success";
   private static final String ERROR_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-error";
@@ -115,7 +115,7 @@ class PublicRegistrationControllerTest {
       .thenReturn(PublicRegistrationDetailsDTO.builder().id(2L).expiresIn(1800L).build());
 
     mockMvc
-      .perform(get("/api/v2/examSession/1/registration/2"))
+      .perform(get("/v2/api/examSession/1/registration/2"))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.registration_id").value(2))
       .andExpect(jsonPath("$.expires_in").value(1800));
