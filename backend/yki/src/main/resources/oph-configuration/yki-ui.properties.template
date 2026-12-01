@@ -43,6 +43,8 @@ payment.paytrail.account={{yki_examination_paytrail_merchant_id}}
 
 v2.enabled={{yki_v2_enabled}}
 
+environment={{yki_environment}}
+
 exam-fee.perus={{yki_exam_session_fee_basic}}
 exam-fee.keski={{yki_exam_session_fee_intermediate}}
 exam-fee.ylin={{yki_exam_session_fee_advanced}}

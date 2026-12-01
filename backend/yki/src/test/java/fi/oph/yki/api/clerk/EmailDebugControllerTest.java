@@ -26,7 +26,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -38,8 +38,8 @@ class EmailDebugControllerTest {
   @WebMvcTest(EmailDebugController.class)
   @Import(ControllerExceptionAdvice.class)
   @WithMockUser
-  @ActiveProfiles("dev")
-  class WithDevProfile {
+  @TestPropertySource(properties = "app.environment=dev")
+  class InDevEnvironment {
 
     @Resource
     private MockMvc mockMvc;
@@ -126,7 +126,32 @@ class EmailDebugControllerTest {
   @WebMvcTest(EmailDebugController.class)
   @Import(ControllerExceptionAdvice.class)
   @WithMockUser
-  class WithoutDevProfile {
+  @TestPropertySource(properties = "app.environment=qa")
+  class InQaEnvironment {
+
+    @Resource
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private EmailService emailService;
+
+    @Test
+    public void testRenderEmail() throws Exception {
+      when(emailService.getEmailBody(1L)).thenReturn("<html><body>Maksulinkki</body></html>");
+
+      mockMvc
+        .perform(get(BASE_URL + "/1"))
+        .andExpect(status().isOk())
+        .andExpect(content().string("<html><body>Maksulinkki</body></html>"));
+    }
+  }
+
+  @Nested
+  @WebMvcTest(EmailDebugController.class)
+  @Import(ControllerExceptionAdvice.class)
+  @WithMockUser
+  @TestPropertySource(properties = "app.environment=prod")
+  class InProductionEnvironment {
 
     @Resource
     private MockMvc mockMvc;

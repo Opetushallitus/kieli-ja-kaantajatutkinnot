@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -23,12 +23,12 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * Renders a saved email in the browser, for checking email templates locally. Exists only with
- * the dev profile, hidden from the API docs (@Hidden) and admin-only via the existing
- * /v2/api/clerk/** security matcher.
+ * Renders a saved email in the browser, for checking email templates. Exists only when
+ * app.environment is dev (local, untuva) or qa (pallero), never in production. Hidden from the
+ * API docs (@Hidden) and admin-only via the existing /v2/api/clerk/** security matcher.
  */
 @Hidden
-@Profile("dev")
+@ConditionalOnExpression("'${app.environment:}' == 'dev' or '${app.environment:}' == 'qa'")
 @RestController
 @RequestMapping(value = "/v2/api/clerk/email-debug")
 public class EmailDebugController {
