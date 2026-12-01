@@ -36,7 +36,7 @@ proxy-token={{yki_proxy_token}}
 cas-oppija.login-url={{opintopolku_baseurl}}/cas-oppija/login
 cas-oppija.logout-url={{opintopolku_baseurl}}/cas-oppija/logout
 cas-oppija.service-url={{yki_app_url}}/yki/v2/login/cas
-cas-oppija.validate-ticket-url={{opintopolku_baseurl}}/cas-oppija/serviceValidate
+cas-oppija.validate-ticket-url={{opintopolku_baseurl}}/cas-oppija
 
 payment.paytrail.secret={{yki_examination_paytrail_merchant_secret}}
 payment.paytrail.account={{yki_examination_paytrail_merchant_id}}

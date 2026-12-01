@@ -109,13 +109,14 @@ public class PublicLoginController {
       final PersonDTO initialPersonDTO = toPersonDTO(casToken.getAssertion().getPrincipal().getAttributes());
       final PersonDTO personDTO;
 
-      final Identity identity = publicIdentityService.getIdentityFromSession(session);
       if (initialPersonDTO.personOid() != null && !initialPersonDTO.personOid().isEmpty()) {
-        personDTO = initialPersonDTO.withPersonOid("1.2.3.4.5.6");
-      } else {
         personDTO = initialPersonDTO;
+      } else {
+        // TODO: create person to ONR and get OID
+        personDTO = initialPersonDTO.withPersonOid("1.2.3.4.5.6");
       }
 
+      final Identity identity = publicIdentityService.getIdentityFromSession(session);
       final Person person = personService.createOrUpdatePerson(personDTO);
       publicRegistrationService.updateRegistrationPerson(registrationId, identity, person);
       publicIdentityService.updatePerson(identity, person);
