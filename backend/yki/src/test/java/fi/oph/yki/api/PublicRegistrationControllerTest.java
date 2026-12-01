@@ -3,6 +3,7 @@ package fi.oph.yki.api;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -13,16 +14,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fi.oph.yki.api.dto.PublicEducationUpdateDTO;
+import fi.oph.yki.api.dto.PublicFreeRegistrationDTO;
 import fi.oph.yki.api.dto.PublicRegistrationDetailsDTO;
 import fi.oph.yki.config.ControllerExceptionAdvice;
 import fi.oph.yki.model.Identity;
+import fi.oph.yki.model.Person;
+import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.AppLocale;
 import fi.oph.yki.service.PaymentService;
 import fi.oph.yki.service.PublicIdentityService;
 import fi.oph.yki.service.PublicRegistrationService;
+import fi.oph.yki.service.RegistrationService;
+import fi.oph.yki.service.koski.KoskiService;
 import fi.oph.yki.util.exception.APIException;
 import fi.oph.yki.util.exception.APIExceptionType;
 import jakarta.annotation.Resource;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -41,6 +49,9 @@ class PublicRegistrationControllerTest {
 
   private static final String PAYMENT_REDIRECT_URL = "/v2/api/examSession/1/registration/2/payment/redirect";
   private static final String LOGIN_LINK_URL = "/v2/api/examSession/1/registration/2/login-link";
+  private static final String EDUCATIONS_URL = "/v2/api/examSession/1/registration/education";
+  private static final String EDUCATION_URL = "/v2/api/examSession/1/registration/2/education";
+  private static final String PERSON_OID = "1.2.246.562.24.00000000001";
   private static final String PAYTRAIL_URL = "https://pay.paytrail.com/pay/test";
   private static final String SUCCESS_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-success";
   private static final String ERROR_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-error";
@@ -57,10 +68,20 @@ class PublicRegistrationControllerTest {
   @MockitoBean
   private PublicRegistrationService publicRegistrationService;
 
+  @MockitoBean
+  private RegistrationService registrationService;
+
+  @MockitoBean
+  private KoskiService koskiService;
+
   private final Identity identity = new Identity();
 
   @BeforeEach
   public void setUp() {
+    final Person person = new Person();
+    person.setOid(PERSON_OID);
+    identity.setPerson(person);
+
     when(publicIdentityService.getIdentityFromSession(any())).thenReturn(identity);
     when(paymentService.getPaymentSuccessRedirectUrl(1L)).thenReturn(SUCCESS_URL);
     when(paymentService.getPaymentErrorRedirectUrl(1L)).thenReturn(ERROR_URL);
@@ -167,5 +188,51 @@ class PublicRegistrationControllerTest {
       )
       .andExpect(status().isBadRequest())
       .andExpect(jsonPath("$.errorCode").value("registrationNotOwned"));
+  }
+
+  @Test
+  public void testGetEducationsUsesPersonOidFromIdentity() throws Exception {
+    when(koskiService.getEducations(PERSON_OID)).thenReturn(List.of());
+    when(registrationService.getUsedFreeRegistrations(PERSON_OID)).thenReturn(2);
+
+    mockMvc
+      .perform(get(EDUCATIONS_URL))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.usedFreeRegistrations").value(2));
+  }
+
+  @Test
+  public void testGetEducationsWithoutPersonIsBadRequest() throws Exception {
+    identity.setPerson(null);
+
+    mockMvc.perform(get(EDUCATIONS_URL)).andExpect(status().isBadRequest());
+
+    verifyNoInteractions(koskiService, registrationService);
+  }
+
+  @Test
+  public void testUpdateEducationUsesPersonOidFromIdentity() throws Exception {
+    final Registration registration = new Registration();
+    final PublicEducationUpdateDTO educationUpdateDTO = PublicEducationUpdateDTO.builder().build();
+    when(registrationService.findRegistration(2L, PERSON_OID)).thenReturn(registration);
+    when(registrationService.hasFreeRegistrationsLeft(PERSON_OID)).thenReturn(true);
+    when(registrationService.updateFreeRegistration(registration, educationUpdateDTO))
+      .thenReturn(PublicFreeRegistrationDTO.builder().id(3L).build());
+
+    mockMvc
+      .perform(post(EDUCATION_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+      .andExpect(status().isCreated())
+      .andExpect(jsonPath("$.id").value(3));
+  }
+
+  @Test
+  public void testUpdateEducationWithoutFreeRegistrationsLeftIsBadRequest() throws Exception {
+    when(registrationService.hasFreeRegistrationsLeft(PERSON_OID)).thenReturn(false);
+
+    mockMvc
+      .perform(post(EDUCATION_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+      .andExpect(status().isBadRequest());
+
+    verify(registrationService, never()).updateFreeRegistration(any(), any());
   }
 }

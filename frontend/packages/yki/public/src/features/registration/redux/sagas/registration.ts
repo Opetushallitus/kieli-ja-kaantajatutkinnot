@@ -94,10 +94,10 @@ function* submitRegistrationFormSaga() {
       ).replace(/:registrationId/, `${registrationState.registration.id}`);
     if (isFree === 'YES' && basis) {
       const registrationEducationEndpoint =
-        APIEndpoints.PublicFreeRegistrationEducation.replace(
-          /:registrationId/,
-          `${registrationState.registration.id}`,
-        );
+        APIEndpoints.PublicFreeRegistrationEducationV2.replace(
+          /:examSessionId/,
+          `${registrationState.registration.examSessionId}`,
+        ).replace(/:registrationId/, `${registrationState.registration.id}`);
       const freeRegistrationResponse: AxiosResponse<WithId> = yield call(
         axiosInstance.post,
         registrationEducationEndpoint,

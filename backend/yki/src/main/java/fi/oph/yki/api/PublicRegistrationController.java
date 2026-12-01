@@ -1,5 +1,9 @@
 package fi.oph.yki.api;
 
+import fi.oph.yki.api.dto.PublicEducationAndFreeRegistrationsCountDTO;
+import fi.oph.yki.api.dto.PublicEducationDTO;
+import fi.oph.yki.api.dto.PublicEducationUpdateDTO;
+import fi.oph.yki.api.dto.PublicFreeRegistrationDTO;
 import fi.oph.yki.api.dto.PublicRegistrationDetailsDTO;
 import fi.oph.yki.api.dto.PublicRegistrationFormDTO;
 import fi.oph.yki.api.dto.PublicRegistrationInitDTO;
@@ -7,16 +11,20 @@ import fi.oph.yki.api.dto.PublicRegistrationInitResponseDTO;
 import fi.oph.yki.api.dto.PublicRegistrationLoginLinkDTO;
 import fi.oph.yki.api.dto.PublicRegistrationSubmitResponseDTO;
 import fi.oph.yki.model.Identity;
+import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.AppLocale;
 import fi.oph.yki.service.PaymentService;
 import fi.oph.yki.service.PublicIdentityService;
 import fi.oph.yki.service.PublicRegistrationService;
+import fi.oph.yki.service.RegistrationService;
+import fi.oph.yki.service.koski.KoskiService;
 import fi.oph.yki.util.exception.APIException;
 import fi.oph.yki.util.exception.APIExceptionType;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -33,6 +41,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RequiredArgsConstructor
@@ -46,6 +55,8 @@ public class PublicRegistrationController {
   private final PublicRegistrationService publicRegistrationService;
   private final PublicIdentityService identityService;
   private final PaymentService paymentService;
+  private final RegistrationService registrationService;
+  private final KoskiService koskiService;
 
   @PostMapping(path = "/init", consumes = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<PublicRegistrationInitResponseDTO> initRegistration(
@@ -100,6 +111,41 @@ public class PublicRegistrationController {
     return publicRegistrationService.getRegistrationDetails(identity, registrationId);
   }
 
+  @GetMapping(path = "/education")
+  public PublicEducationAndFreeRegistrationsCountDTO getEducations(
+    @PathVariable final long examSessionId,
+    final HttpSession session
+  ) {
+    final String oid = getPersonOid(identityService.getIdentityFromSession(session));
+
+    final List<PublicEducationDTO> educations = koskiService.getEducations(oid);
+    final int usedFreeRegistrations = registrationService.getUsedFreeRegistrations(oid);
+
+    return PublicEducationAndFreeRegistrationsCountDTO
+      .builder()
+      .educations(educations)
+      .usedFreeRegistrations(usedFreeRegistrations)
+      .build();
+  }
+
+  @PostMapping(path = "/{registrationId}/education", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseStatus(HttpStatus.CREATED)
+  public PublicFreeRegistrationDTO updateEducation(
+    @PathVariable final long examSessionId,
+    @PathVariable final long registrationId,
+    @RequestBody @Valid final PublicEducationUpdateDTO educationUpdateDTO,
+    final HttpSession session
+  ) {
+    final String oid = getPersonOid(identityService.getIdentityFromSession(session));
+    final Registration registration = registrationService.findRegistration(registrationId, oid);
+
+    if (!registrationService.hasFreeRegistrationsLeft(oid)) {
+      throw new APIException(APIExceptionType.FREE_REGISTRATIONS_EXHAUSTED);
+    }
+
+    return registrationService.updateFreeRegistration(registration, educationUpdateDTO);
+  }
+
   @GetMapping(path = "/{registrationId}/payment/redirect")
   public void redirectToPayment(
     @PathVariable final long examSessionId,
@@ -127,5 +173,13 @@ public class PublicRegistrationController {
     }
 
     httpResponse.sendRedirect(redirectUrl);
+  }
+
+  private static String getPersonOid(final Identity identity) {
+    if (identity.getPerson() == null || identity.getPerson().getOid() == null) {
+      throw new APIException(APIExceptionType.SESSION_OID_NOT_FOUND);
+    }
+
+    return identity.getPerson().getOid();
   }
 }

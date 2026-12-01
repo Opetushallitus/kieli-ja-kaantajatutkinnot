@@ -1,5 +1,5 @@
 import { AxiosResponse } from 'axios';
-import { call, put, takeLatest } from 'redux-saga/effects';
+import { call, put, select, takeLatest } from 'redux-saga/effects';
 
 import axiosInstance from 'configs/axios';
 import { translateOutsideComponent } from 'configs/i18n';
@@ -10,6 +10,8 @@ import {
   rejectKoskiEducations,
 } from 'features/registration/redux/reducers/publicEducation';
 import { setPublicFreeRegistration } from 'features/registration/redux/reducers/publicFreeRegistration';
+import { RegistrationState } from 'features/registration/redux/reducers/registration';
+import { registrationSelector } from 'features/registration/redux/selectors/registration';
 import { PublicEducationResponse } from 'interfaces/publicEducation';
 import { setAPIError } from 'redux/reducers/APIError';
 import { SerializationUtils } from 'utils/serialization';
@@ -17,9 +19,14 @@ import { SerializationUtils } from 'utils/serialization';
 function* getKoskiEducationsSaga() {
   const t = translateOutsideComponent();
   try {
+    const { registration }: RegistrationState =
+      yield select(registrationSelector);
     const response: AxiosResponse<PublicEducationResponse> = yield call(
       axiosInstance.get,
-      APIEndpoints.PublicKoskiEducations,
+      APIEndpoints.PublicKoskiEducationsV2.replace(
+        /:examSessionId/,
+        `${registration.examSessionId}`,
+      ),
     );
     const { educations, usedFreeRegistrations } = response.data;
     const freeRegistrationBases = educations.map(
