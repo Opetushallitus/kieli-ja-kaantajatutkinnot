@@ -136,6 +136,43 @@ class CustomerServiceAccessSecurityTest {
   }
 
   @Test
+  @WithMockUser(roles = "APP_YKI_JARJESTAJA")
+  public void testOrganizerPaymentReportRequiresPermissionForUrlOrganization() throws Exception {
+    Mockito
+      .when(
+        permissionsService.hasPermissionForOrganisation(
+          ArgumentMatchers.any(),
+          ArgumentMatchers.eq(ORGANIZATION_OID),
+          ArgumentMatchers.eq("JARJESTAJA")
+        )
+      )
+      .thenReturn(true);
+    Mockito
+      .when(clerkExamSessionService.getPaymentReportExcel(ORGANIZATION_OID, 1L))
+      .thenReturn(Mockito.mock(AbstractXlsxView.class));
+
+    mockMvc
+      .perform(get("/v2/api/organizer/" + ORGANIZATION_OID + "/examSession/1/paymentReport/excel"))
+      .andExpect(status().isOk());
+    mockMvc
+      .perform(get("/v2/api/organizer/another-organizer/examSession/1/paymentReport/excel"))
+      .andExpect(status().isForbidden());
+    mockMvc
+      .perform(get("/v2/api/clerk/paymentReport/excel").param("from", "2026-06-01").param("to", "2026-06-30"))
+      .andExpect(status().isForbidden());
+    Mockito.verify(clerkExamSessionService).getPaymentReportExcel(ORGANIZATION_OID, 1L);
+    Mockito.verify(clerkExamSessionService, Mockito.never()).getPaymentReportExcel("another-organizer", 1L);
+  }
+
+  @Test
+  public void testAnonymousUserCannotDownloadOrganizerPaymentReport() throws Exception {
+    mockMvc
+      .perform(get("/v2/api/organizer/" + ORGANIZATION_OID + "/examSession/1/paymentReport/excel"))
+      .andExpect(status().is3xxRedirection());
+    Mockito.verifyNoInteractions(clerkExamSessionService);
+  }
+
+  @Test
   @WithMockUser(roles = CUSTOMER_SERVICE_ROLE)
   public void testCustomerServiceCanUseCustomerServiceEndpointsAndPages() throws Exception {
     expectCustomerServiceEndpoints(status().isOk());

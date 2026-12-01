@@ -3,8 +3,10 @@ package fi.oph.yki.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +18,8 @@ import fi.oph.yki.api.dto.clerk.ClerkExamSessionDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionLocationCreateDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionSummaryDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionUpdateDTO;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRequestDTO;
 import fi.oph.yki.api.dto.clerk.ClerkRegistrationDTO;
 import fi.oph.yki.audit.AuditService;
 import fi.oph.yki.audit.LoggerImpl;
@@ -61,6 +65,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -87,6 +92,9 @@ public class ClerkExamSessionServiceTest {
   @MockitoBean
   private OnrService onrService;
 
+  @MockitoBean
+  private ClerkPaymentReportService clerkPaymentReportService;
+
   @Resource
   private TestEntityManager entityManager;
 
@@ -106,8 +114,56 @@ public class ClerkExamSessionServiceTest {
         examDateRepository,
         organizerRepository,
         auditService,
-        onrService
+        onrService,
+        clerkPaymentReportService
       );
+  }
+
+  @Test
+  public void testOrganizerPaymentReportIsScopedToOwnedSession() throws Exception {
+    final var organizer = entityManager.persist(Factory.organizer());
+    final var date = entityManager.persist(Factory.examDate());
+    final var session = Factory.examSession(date);
+    session.setOrganizer(organizer);
+    entityManager.persistAndFlush(session);
+    final var request = ClerkPaymentReportRequestDTO
+      .builder()
+      .from(date.getExamDate())
+      .to(date.getExamDate())
+      .organizers(List.of(organizer.getOid()))
+      .build();
+    when(clerkPaymentReportService.getPaymentReport(request, session.getId()))
+      .thenReturn(ClerkPaymentReportDTO.builder().rows(List.of()).organizerSummaries(List.of()).build());
+
+    final var response = new MockHttpServletResponse();
+    clerkExamSessionService
+      .getPaymentReportExcel(organizer.getOid(), session.getId())
+      .render(Map.of(), new MockHttpServletRequest(), response);
+    try (final var workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+      assertEquals(2, workbook.getNumberOfSheets());
+      assertEquals("Tutkintomaksut", workbook.getSheetName(0));
+      assertEquals("Laskutusoikeus", workbook.getSheetName(1));
+    }
+    verify(clerkPaymentReportService).getPaymentReport(request, session.getId());
+    verifyNoInteractions(onrService);
+  }
+
+  @Test
+  public void testOrganizerCannotDownloadAnotherOrganizersPaymentReport() {
+    final var organizer = entityManager.persist(Factory.organizer());
+    final var otherOrganizer = Factory.organizer();
+    otherOrganizer.setOid("1.2.246.562.10.00000000002");
+    entityManager.persist(otherOrganizer);
+    final var date = entityManager.persist(Factory.examDate());
+    final var session = Factory.examSession(date);
+    session.setOrganizer(otherOrganizer);
+    entityManager.persistAndFlush(session);
+
+    assertThrows(
+      AccessDeniedException.class,
+      () -> clerkExamSessionService.getPaymentReportExcel(organizer.getOid(), session.getId())
+    );
+    verifyNoInteractions(clerkPaymentReportService);
   }
 
   @Test

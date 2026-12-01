@@ -119,7 +119,7 @@ class RegistrationRepositoryTest {
   }
 
   @Test
-  public void testPaymentReportRowsArePaidRegistrationsThatAreNotFree() {
+  public void testPaymentReportRowsIncludeEligibleFreeRegistrations() {
     final ExamSession session = persistPaymentReportSession(PAYMENT_REPORT_ORGANIZER_OID, PAYMENT_REPORT_EXAM_DATE);
 
     final Registration completed = persistPaymentReportRegistration(session, "1.2.3.5.1", RegistrationState.COMPLETED);
@@ -136,9 +136,17 @@ class RegistrationRepositoryTest {
     entityManager.flush();
 
     assertEquals(
-      List.of(completed.getId(), paidAndCancelled.getId()),
+      List.of(completed.getId(), paidAndCancelled.getId(), free.getId()),
       paymentReportRegistrationIds(PAYMENT_REPORT_EXAM_DATE, PAYMENT_REPORT_EXAM_DATE, null)
     );
+    final List<PaymentReportProjection> rows = registrationRepository.findPaymentReportRows(
+      PAYMENT_REPORT_EXAM_DATE,
+      PAYMENT_REPORT_EXAM_DATE,
+      null,
+      null
+    );
+    assertFalse(rows.get(0).getFreeRegistration());
+    assertTrue(rows.get(2).getFreeRegistration());
   }
 
   @Test
@@ -205,6 +213,35 @@ class RegistrationRepositoryTest {
   }
 
   @Test
+  public void testPaymentReportRowsAreLimitedToOneSessionOnTheSameDate() {
+    final ExamSession session = persistPaymentReportSession(PAYMENT_REPORT_ORGANIZER_OID, PAYMENT_REPORT_EXAM_DATE);
+    final ExamSession otherSession = Factory.examSession(session.getExamDate());
+    otherSession.setOrganizer(session.getOrganizer());
+    entityManager.persist(otherSession);
+    final Registration included = persistPaymentReportRegistration(session, "1.2.3.5.1", RegistrationState.COMPLETED);
+    persistPaymentReportRegistration(otherSession, "1.2.3.5.2", RegistrationState.COMPLETED);
+    entityManager.flush();
+
+    final List<PaymentReportProjection> rows = registrationRepository.findPaymentReportRows(
+      PAYMENT_REPORT_EXAM_DATE,
+      PAYMENT_REPORT_EXAM_DATE,
+      new String[] { PAYMENT_REPORT_ORGANIZER_OID },
+      session.getId()
+    );
+    assertEquals(List.of(included.getId()), rows.stream().map(PaymentReportProjection::getRegistrationId).toList());
+    assertTrue(
+      registrationRepository
+        .findPaymentReportRows(
+          PAYMENT_REPORT_EXAM_DATE,
+          PAYMENT_REPORT_EXAM_DATE,
+          new String[] { "another-organizer" },
+          session.getId()
+        )
+        .isEmpty()
+    );
+  }
+
+  @Test
   public void testPaymentReportRowsHaveOnlyPaidPayments() {
     final Registration registration = persistPaymentReportRegistration(
       persistPaymentReportSession(PAYMENT_REPORT_ORGANIZER_OID, PAYMENT_REPORT_EXAM_DATE),
@@ -224,6 +261,7 @@ class RegistrationRepositoryTest {
     final List<PaymentReportProjection> rows = registrationRepository.findPaymentReportRows(
       PAYMENT_REPORT_EXAM_DATE,
       PAYMENT_REPORT_EXAM_DATE,
+      null,
       null
     );
 
@@ -236,7 +274,7 @@ class RegistrationRepositoryTest {
 
   private List<Long> paymentReportRegistrationIds(final LocalDate from, final LocalDate to, final String[] organizers) {
     return registrationRepository
-      .findPaymentReportRows(from, to, organizers)
+      .findPaymentReportRows(from, to, organizers, null)
       .stream()
       .map(PaymentReportProjection::getRegistrationId)
       .toList();

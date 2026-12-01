@@ -61,8 +61,9 @@ Keep `exam-fee` too: it is separate customer pricing.
    `(cd backend/yki && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev)`.
    Wait for startup and Liquibase migrations to complete.
 4. Run `bash scripts/seed-yki-payment-report-demo.sh` from the repository root. This
-   writes five fictional registrations and payments to the local Docker database for
-   the bundled test organizer. The printed exam date is in the previous calendar month
+   writes five fictional registrations with forms and payments to the local Docker
+   database for the bundled test organizer, visible in both the participant list and
+   payment report. The printed exam date is in the previous calendar month
    at the time the script runs. It fails without making changes if those demo persons
    already exist.
 5. Start the clerk frontend against the backend using
@@ -75,6 +76,19 @@ Sign in through the local backend before using the frontend. If a browser previo
 used MSW, a private window avoids an existing mock service worker.
 The backend also needs access to the configured organisation service for organiser
 names. Use only a local development database and fictional data for demonstrations.
+
+### Organiser payment report
+
+On an organiser's exam-session page, **Lataa maksuraportti** downloads the payment
+report for that session only, alongside the unchanged participant export. The
+user must have access to the organisation, and the session must belong to it.
+The clerk-wide report remains restricted to administrators.
+
+Both reports include `COMPLETED` and `PAID_AND_CANCELLED` registrations. Eligible
+free registrations are included with zero compensation. They count towards the
+summary's registration count but do not increase its euro total. Rows are grouped
+by person and session, with subtests in separate columns and compensation counted
+once per registration, even when it has multiple payment records.
 
 ## Localizations
 

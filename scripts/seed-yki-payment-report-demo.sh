@@ -29,12 +29,12 @@ BEGIN
 
   FOR demo IN
     SELECT * FROM (VALUES
-      ('1', 'Koko Perus', 'FULL', 'PERUS', 'ALL_PARTS', 'COMPLETED', 16500),
-      ('2', 'Koko Keski', 'FULL', 'KESKI', 'ALL_PARTS', 'COMPLETED', 19000),
-      ('3', 'Lukeminen', 'READ_SPEAK', 'KESKI', 'READ', 'COMPLETED', 4300),
-      ('4', 'Puhuminen', 'READ_SPEAK', 'KESKI', 'SPEAK', 'PAID_AND_CANCELLED', 8400),
-      ('5', 'Kuuntelu ja kirjoittaminen', 'LISTEN_WRITE', 'KESKI', 'ALL_PARTS', 'COMPLETED', 11300)
-    ) AS examples(number, first_name, session_type, level_code, partial_type, registration_state, amount)
+      ('1', 'Koko Perus', 'Demo', 'FULL', 'PERUS', 'ALL_PARTS', 'COMPLETED', 16500),
+      ('2', 'Koko Keski', 'Demo', 'FULL', 'KESKI', 'ALL_PARTS', 'COMPLETED', 19000),
+      ('3', 'Luke', 'Minen', 'READ_SPEAK', 'KESKI', 'READ', 'COMPLETED', 4300),
+      ('4', 'Puhuminen', 'Demo', 'READ_SPEAK', 'KESKI', 'SPEAK', 'PAID_AND_CANCELLED', 8400),
+      ('5', 'Kuuntelu ja kirjoittaminen', 'Demo', 'LISTEN_WRITE', 'KESKI', 'ALL_PARTS', 'COMPLETED', 11300)
+    ) AS examples(number, first_name, last_name, session_type, level_code, partial_type, registration_state, amount)
   LOOP
     INSERT INTO exam_date (exam_date, registration_start_date, registration_end_date, exam_type)
     VALUES (demo_exam_date, demo_exam_date - 60, demo_exam_date - 30, demo.session_type)
@@ -50,10 +50,11 @@ BEGIN
     )
     RETURNING id INTO exam_session_id;
 
-    INSERT INTO person (oid, first_name, last_name, email)
+    INSERT INTO person (oid, first_name, last_name, email, street_address, zip, post_office, phone_number)
     VALUES (
-      'payment-report-demo-' || demo.number, demo.first_name, 'Demo',
-      'payment-report-demo-' || demo.number || '@example.invalid'
+      'payment-report-demo-' || demo.number, demo.first_name, demo.last_name,
+      'payment-report-demo-' || demo.number || '@example.invalid',
+      'Testikatu 3', '99999', 'Jänkhäjärvi', '+35812345'
     );
 
     INSERT INTO participant (external_user_id, email)
@@ -63,10 +64,22 @@ BEGIN
     )
     RETURNING id INTO participant_id;
 
-    INSERT INTO registration (exam_session_id, participant_id, person_oid, state, partial_exam_type)
+    INSERT INTO registration (exam_session_id, participant_id, person_oid, state, partial_exam_type, form)
     VALUES (
       exam_session_id, participant_id, 'payment-report-demo-' || demo.number,
-      demo.registration_state::registration_state, demo.partial_type::exam_session_ticket_type
+      demo.registration_state::registration_state, demo.partial_type::exam_session_ticket_type,
+      jsonb_build_object(
+        'first_name', demo.first_name,
+        'last_name', demo.last_name,
+        'email', 'payment-report-demo-' || demo.number || '@example.invalid',
+        'street_address', 'Testikatu 3',
+        'zip', '99999',
+        'post_office', 'Jänkhäjärvi',
+        'phone_number', '+35812345',
+        'birthdate', '1990-01-01',
+        'exam_lang', 'fi',
+        'certificate_lang', 'fi'
+      )
     )
     RETURNING id INTO registration_id;
 

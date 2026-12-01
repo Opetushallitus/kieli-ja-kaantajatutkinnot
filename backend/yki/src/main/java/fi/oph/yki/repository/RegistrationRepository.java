@@ -193,15 +193,16 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
   );
 
   /**
-   * Registrations an organizer has the right to invoice for: paid ones, cancelled after payment or
-   * not, by exam date. Free registrations are left out. A registration with several paid payments
-   * comes back once for each payment.
+   * Report registrations by exam date, including those cancelled after payment. Free registrations
+   * are flagged for zero compensation. A registration with several paid payments comes back once
+   * for each payment.
    */
   @Query(
     nativeQuery = true,
     value = """
       SELECT
         r.id                               AS registrationId,
+        EXISTS (SELECT 1 FROM free_registration fr WHERE fr.registration_id = r.id) AS freeRegistration,
         p.oid                              AS personOid,
         p.last_name                        AS lastName,
         p.first_name                       AS firstName,
@@ -225,7 +226,7 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
       LEFT  JOIN exam_date oed      ON oes.exam_date_id = oed.id
       LEFT  JOIN exam_payment_new epn ON epn.registration_id = r.id AND epn.state = 'PAID'
       WHERE r.state IN ('COMPLETED', 'PAID_AND_CANCELLED')
-        AND NOT EXISTS (SELECT 1 FROM free_registration fr WHERE fr.registration_id = r.id)
+        AND (CAST(:examSessionId AS bigint) IS NULL OR es.id = :examSessionId)
         AND ed.exam_date >= :from
         AND ed.exam_date <= :to
         AND (CAST(:organizers AS text[]) IS NULL OR o.oid = ANY(CAST(:organizers AS text[])))
@@ -235,7 +236,8 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
   List<PaymentReportProjection> findPaymentReportRows(
     @Param("from") LocalDate from,
     @Param("to") LocalDate to,
-    @Param("organizers") String[] organizers
+    @Param("organizers") String[] organizers,
+    @Param("examSessionId") Long examSessionId
   );
 
   /**

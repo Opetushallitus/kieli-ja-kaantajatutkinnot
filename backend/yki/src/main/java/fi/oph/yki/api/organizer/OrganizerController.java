@@ -139,6 +139,15 @@ public class OrganizerController {
     return clerkExamSessionService.getExamSessionExcel(oid, examSessionId);
   }
 
+  @GetMapping(value = "/examSession/{examSessionId:\\d+}/paymentReport/excel")
+  @Operation(tags = TAG_ORGANIZER, summary = "Download payment report for an exam session")
+  public AbstractXlsxView getPaymentReportExcel(
+    @PathVariable("oid") final String oid,
+    @PathVariable final long examSessionId
+  ) {
+    return clerkExamSessionService.getPaymentReportExcel(oid, examSessionId);
+  }
+
   @GetMapping(path = "/examDates")
   @Operation(tags = TAG_ORGANIZER, summary = "Get future exam dates")
   public List<ClerkExamDateDTO> getFutureExamDates() {

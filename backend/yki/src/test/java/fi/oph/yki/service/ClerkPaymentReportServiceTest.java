@@ -174,6 +174,51 @@ public class ClerkPaymentReportServiceTest {
   }
 
   @Test
+  public void testFreeFullRegistrationIsIncludedWithoutCompensation() {
+    final Organizer organizer = persistOrganizer(ORGANIZER_OID);
+    final ExamSession session = persistExamSession(organizer, persistExamDate(ExamSessionType.FULL), "KESKI");
+    final Registration free = persistRegistration(
+      persistPerson("1.2.3.4.5", "Free", "Full"),
+      session,
+      RegistrationState.COMPLETED,
+      PartialExamType.ALL_PARTS
+    );
+    testEntityManager.persist(Factory.freeRegistration(free));
+
+    final ClerkPaymentReportDTO report = getPaymentReport();
+    assertEquals(1, report.rows().size());
+    assertSubtests(report.rows().get(0), 1, 1, 1, 1);
+    assertNull(report.rows().get(0).reference());
+    assertAmount("0", report.rows().get(0).organizerCompensation());
+    assertEquals(1, report.organizerSummaries().get(0).registrationCount());
+    assertAmount("0", report.organizerSummaries().get(0).organizerCompensation());
+  }
+
+  @Test
+  public void testMixedFreeAndPaidPartialRegistrationsKeepBothSubtestsButOnlyPaidCompensation() {
+    final Organizer organizer = persistOrganizer(ORGANIZER_OID);
+    final ExamSession session = persistExamSession(organizer, persistExamDate(ExamSessionType.READ_SPEAK), "KESKI");
+    final Person person = persistPerson("1.2.3.4.5", "Mixed", "Partial");
+    final Registration free = persistRegistration(person, session, RegistrationState.COMPLETED, PartialExamType.READ);
+    testEntityManager.persist(Factory.freeRegistration(free));
+    final Registration paid = persistRegistration(
+      person,
+      session,
+      RegistrationState.PAID_AND_CANCELLED,
+      PartialExamType.SPEAK
+    );
+    persistPayment(paid, "YKI-PAID-1", LocalDateTime.of(2026, 3, 15, 10, 0));
+    persistPayment(paid, "YKI-PAID-2", LocalDateTime.of(2026, 3, 15, 10, 5));
+
+    final ClerkPaymentReportDTO report = getPaymentReport();
+    assertEquals(1, report.rows().size());
+    assertSubtests(report.rows().get(0), 1, 0, 1, 0);
+    assertAmount("50", report.rows().get(0).organizerCompensation());
+    assertEquals(2, report.organizerSummaries().get(0).registrationCount());
+    assertAmount("50", report.organizerSummaries().get(0).organizerCompensation());
+  }
+
+  @Test
   public void testRowsAndOrganizerSummariesAreSortedAndSummedByOrganizer() {
     final Organizer organizer = persistOrganizer(ORGANIZER_OID);
     final Organizer otherOrganizer = persistOrganizer(OTHER_ORGANIZER_OID);

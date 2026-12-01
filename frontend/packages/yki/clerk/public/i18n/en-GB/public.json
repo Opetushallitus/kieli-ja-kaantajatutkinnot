@@ -214,6 +214,7 @@
         "queueEnded": "Queue closed",
         "buttons": {
           "downloadExcel": "Lataa excel",
+          "downloadPaymentReport": "Download payment report",
           "onlyPaid": "Näytä vain maksaneet",
           "edit": "Muokkaa",
           "participants": "Ilmoittautuneita: {{count}} / {{max}}",

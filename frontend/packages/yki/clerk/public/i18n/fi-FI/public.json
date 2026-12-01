@@ -214,6 +214,7 @@
         "queueEnded": "Jonotus päättynyt",
         "buttons": {
           "downloadExcel": "Lataa excel",
+          "downloadPaymentReport": "Lataa maksuraportti",
           "onlyPaid": "Näytä vain maksaneet",
           "edit": "Muokkaa tutkintotilaisuuden tietoja",
           "participants": "Ilmoittautuneita: {{count}} / {{max}}",

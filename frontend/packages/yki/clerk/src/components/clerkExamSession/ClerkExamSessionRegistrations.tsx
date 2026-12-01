@@ -452,6 +452,23 @@ export const ClerkExamSessionRegistrations = ({
               )}
           </div>
           <div className="clerk-exam-session-registrations__filter-buttons">
+            {route === 'organizer' && (
+              <OphButton
+                color="primary"
+                variant={Variant.Contained}
+                onClick={() =>
+                  window.open(
+                    APIEndpoints.OrganizerExamSessionPaymentReportExcel.replace(
+                      ':id',
+                      String(examSessionId),
+                    ).replace(':oid', oid),
+                  )
+                }
+              >
+                <Download fontSize="large" />{' '}
+                {tButtons('downloadPaymentReport')}
+              </OphButton>
+            )}
             <OphButton
               color="primary"
               variant={Variant.Contained}

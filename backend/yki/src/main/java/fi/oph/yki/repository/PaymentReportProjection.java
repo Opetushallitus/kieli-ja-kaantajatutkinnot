@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
  */
 public interface PaymentReportProjection {
   Long getRegistrationId();
+  boolean getFreeRegistration();
   String getPersonOid();
   String getLastName();
   String getFirstName();

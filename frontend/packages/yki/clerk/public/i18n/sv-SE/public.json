@@ -214,6 +214,7 @@
         "queueEnded": "Köanmälan avslutad",
         "buttons": {
           "downloadExcel": "Ladda ner Excel",
+          "downloadPaymentReport": "Ladda ner betalningsrapport",
           "onlyPaid": "Visa endast betalda",
           "edit": "Redigera",
           "participants": "Anmälda: {{count}} / {{max}}",

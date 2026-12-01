@@ -38,6 +38,11 @@ public class ClerkPaymentReportService {
 
   @Transactional(readOnly = true)
   public ClerkPaymentReportDTO getPaymentReport(final ClerkPaymentReportRequestDTO request) {
+    return getPaymentReport(request, null);
+  }
+
+  @Transactional(readOnly = true)
+  public ClerkPaymentReportDTO getPaymentReport(final ClerkPaymentReportRequestDTO request, final Long examSessionId) {
     final String[] organizers = request.organizers() == null || request.organizers().isEmpty()
       ? null
       : request.organizers().toArray(String[]::new);
@@ -45,7 +50,8 @@ public class ClerkPaymentReportService {
     final List<PaymentReportProjection> rows = registrationRepository.findPaymentReportRows(
       request.from(),
       request.to(),
-      organizers
+      organizers,
+      examSessionId
     );
 
     final Map<String, String> organizerNames = organizationService.getOrganizationNames(
@@ -169,11 +175,13 @@ public class ClerkPaymentReportService {
     return registrations
       .stream()
       .map(registration ->
-        organizerCompensationService.organizerCompensation(
-          ExamSessionType.valueOf(registration.getExamSessionType()),
-          registration.getLevelCode(),
-          PartialExamType.valueOf(registration.getPartialExamType())
-        )
+        registration.getFreeRegistration()
+          ? BigDecimal.ZERO
+          : organizerCompensationService.organizerCompensation(
+            ExamSessionType.valueOf(registration.getExamSessionType()),
+            registration.getLevelCode(),
+            PartialExamType.valueOf(registration.getPartialExamType())
+          )
       )
       .reduce(BigDecimal.ZERO, BigDecimal::add);
   }

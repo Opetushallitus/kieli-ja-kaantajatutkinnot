@@ -48,6 +48,9 @@
   }
 
   &__filter-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
     justify-self: right;
   }
 }
