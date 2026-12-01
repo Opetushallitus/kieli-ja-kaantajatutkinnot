@@ -128,7 +128,7 @@ public class RegistrationUtil {
     final String lang
   ) {
     final String paymentRedirectUrl =
-      baseUrl + "/api/v2/examSession/" + examSessionId + "/registration/" + registrationId + "/payment/redirect";
+      baseUrl + "/v2/api/examSession/" + examSessionId + "/registration/" + registrationId + "/payment/redirect";
 
     return lang != null ? paymentRedirectUrl + "?lang=" + lang : paymentRedirectUrl;
   }
