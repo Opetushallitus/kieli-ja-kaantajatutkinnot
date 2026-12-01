@@ -397,6 +397,15 @@ export const handlers = [
   http.post(APIEndpoints.PublicFreeRegistrationEducation, () => {
     return HttpResponse.json({ id: 1337 }, { status: 201 });
   }),
+  http.get(APIEndpoints.PublicKoskiEducationsV2, async () => {
+    return HttpResponse.json({
+      educations: [{ educationType: 'ylioppilastutkinto', isActive: true }],
+      usedFreeRegistrations: 2,
+    });
+  }),
+  http.post(APIEndpoints.PublicFreeRegistrationEducationV2, () => {
+    return HttpResponse.json({ id: 1337 }, { status: 201 });
+  }),
   http.get(APIEndpoints.LoginLinkInfo, () => {
     return HttpResponse.json({
       expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
