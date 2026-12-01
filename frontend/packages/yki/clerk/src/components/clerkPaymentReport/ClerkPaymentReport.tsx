@@ -105,31 +105,36 @@ export const ClerkPaymentReport = () => {
     <div className="rows gapped">
       <Typography variant="h3">{t('title')}</Typography>
       <Typography>{t('description')}</Typography>
-      <div className="columns gapped" style={{ alignItems: 'flex-end' }}>
-        <div className="rows gapped-xxs">
-          <label>{t('from')}</label>
-          <div style={{ maxWidth: '180px' }}>
-            <CustomDatePicker value={from} setValue={setFrom} />
+      <div className="clerk-payment-report-page__filters rows gapped">
+        <div className="columns gapped" style={{ alignItems: 'flex-end' }}>
+          <div className="rows gapped-xxs">
+            <label>{t('from')}</label>
+            <div style={{ maxWidth: '180px' }}>
+              <CustomDatePicker value={from} setValue={setFrom} />
+            </div>
+          </div>
+          <Typography style={{ paddingBottom: '8px' }}>—</Typography>
+          <div className="rows gapped-xxs">
+            <label>{t('to')}</label>
+            <div style={{ maxWidth: '180px' }}>
+              <CustomDatePicker value={to} setValue={setTo} />
+            </div>
           </div>
         </div>
-        <Typography style={{ paddingBottom: '8px' }}>—</Typography>
-        <div className="rows gapped-xxs">
-          <label>{t('to')}</label>
-          <div style={{ maxWidth: '180px' }}>
-            <CustomDatePicker value={to} setValue={setTo} />
-          </div>
+        <div className="clerk-payment-report-page__organizer">
+          <LabeledMultipleCheckboxDropdown
+            id="payment-report-filter-organizer"
+            label={t('organizer')}
+            variant={TextFieldVariant.Outlined}
+            values={organizerOptions}
+            value={organizers}
+            sx={{ '& .MuiChip-label': { fontSize: '16px' } }}
+            onChange={(_: SyntheticEvent, newValue: ComboBoxOption[]) =>
+              setOrganizers(newValue)
+            }
+          />
         </div>
       </div>
-      <LabeledMultipleCheckboxDropdown
-        id="payment-report-filter-organizer"
-        label={t('organizer')}
-        variant={TextFieldVariant.Outlined}
-        values={organizerOptions}
-        value={organizers}
-        onChange={(_: SyntheticEvent, newValue: ComboBoxOption[]) =>
-          setOrganizers(newValue)
-        }
-      />
       <div>
         <OphButton
           color="primary"
