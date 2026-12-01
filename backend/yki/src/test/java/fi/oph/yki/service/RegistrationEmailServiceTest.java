@@ -499,6 +499,25 @@ class RegistrationEmailServiceTest {
   }
 
   @Test
+  public void testSendPaymentSuccessEmailWithPartialContactInfo() {
+    final Registration registration = buildSubmittedRegistration();
+    registration.setState(RegistrationState.COMPLETED);
+    registration.getExamSession().setContactName(null);
+    registration.getExamSession().setContactEmail("yhteys@example.com");
+    registration.getExamSession().setContactPhoneNumber("");
+
+    registrationEmailService.sendPaymentSuccessEmail(registration, buildPayment(registration, 16500), "fi");
+
+    final String body = emailRepository.findAll().get(0).getBody();
+    assertTrue(body.contains("yhteys@example.com"));
+    assertFalse(
+      body.contains(
+        LocalisationUtil.translate(LocalisationUtil.LOCALE_FI, "email.payment_success.organizer_contact.name")
+      )
+    );
+  }
+
+  @Test
   public void testSendPaymentSuccessEmailForPartialExamListsSubtestFees() throws IOException {
     final Registration registration = buildSubmittedRegistration();
     registration.setState(RegistrationState.COMPLETED);
