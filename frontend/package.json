@@ -1,33 +1,4 @@
 {
-  "name": "@opetushallitus/kieli-ja-kaantajatutkinnot.root",
-  "engines": {
-    "node": "v20.9.0"
-  },
-  "packageManager": "yarn@4.12.0",
-  "private": true,
-  "repository": "https://github.com/Opetushallitus/kieli-ja-kaantajatutkinnot",
-  "resolutions": {
-    "react-is": "^18.3.1",
-    "sockjs/uuid": "^11.1.1"
-  },
-  "scripts": {
-    "g:cypress": "cd $INIT_CWD && cypress",
-    "g:eslint": "cd $INIT_CWD && eslint",
-    "g:exportlint": "cd $INIT_CWD && ts-unused-exports tsconfig.json",
-    "g:jest": "cd $INIT_CWD && jest",
-    "g:prettier": "cd $INIT_CWD && prettier",
-    "g:stylelint": "cd $INIT_CWD && stylelint",
-    "g:tsc": "cd $INIT_CWD && tsc",
-    "g:webpack": "cd $INIT_CWD && webpack"
-  },
-  "workspaces": [
-    "packages/akr",
-    "packages/otr",
-    "packages/vkt",
-    "packages/shared",
-    "packages/yki/clerk",
-    "packages/yki/public"
-  ],
   "dependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
@@ -117,6 +88,34 @@
     "webpack": "^5.107.2",
     "webpack-cli": "^5.1.4",
     "webpack-dev-server": "^5.2.5"
-  }
+  },
+  "engines": {
+    "node": "v20.9.0"
+  },
+  "name": "@opetushallitus/kieli-ja-kaantajatutkinnot.root",
+  "packageManager": "yarn@4.12.0",
+  "private": true,
+  "repository": "https://github.com/Opetushallitus/kieli-ja-kaantajatutkinnot",
+  "resolutions": {
+    "react-is": "^18.3.1",
+    "sockjs/uuid": "^11.1.1"
+  },
+  "scripts": {
+    "g:cypress": "cd $INIT_CWD && cypress",
+    "g:eslint": "cd $INIT_CWD && eslint",
+    "g:exportlint": "cd $INIT_CWD && ts-unused-exports tsconfig.json",
+    "g:jest": "cd $INIT_CWD && jest",
+    "g:prettier": "cd $INIT_CWD && prettier",
+    "g:stylelint": "cd $INIT_CWD && stylelint",
+    "g:tsc": "cd $INIT_CWD && tsc",
+    "g:webpack": "cd $INIT_CWD && webpack"
+  },
+  "workspaces": [
+    "packages/akr",
+    "packages/otr",
+    "packages/vkt",
+    "packages/shared",
+    "packages/yki/clerk",
+    "packages/yki/public"
+  ]
 }
-
