@@ -179,7 +179,7 @@ public class ClerkCustomerService {
       );
     }
 
-    // Normal query that has no SSN
+    // Normal query that has no SSNs
     return personRepository.searchPersons(
       pageable,
       request.personQuery(),
