@@ -18,10 +18,13 @@ See <https://github.com/Opetushallitus/yki> for details on running the backend.
 #### With local proxy
 
 First start the proxy server under `frontend/packages/yki` as
-````sh
+
+```sh
 node proxy.ts
-````
+```
+
 Then build and run yki as
+
 ```sh
 yarn install
 yarn yki:start:dev-server  # Starts Webpack DevServer

@@ -273,7 +273,7 @@ public class ClerkExamSessionService {
       ClerkPaymentReportRequestDTO.builder().from(examDate).to(examDate).organizers(List.of(oid)).build(),
       examSessionId
     );
-    return new PaymentReportXlsxView(report, examDate, examDate);
+    return new PaymentReportXlsxView(report, examDate, examDate, false);
   }
 
   @Transactional(readOnly = true)

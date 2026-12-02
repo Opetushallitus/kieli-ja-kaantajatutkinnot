@@ -43,6 +43,8 @@ class PaymentReportXlsxViewTest {
             .partialExamWrite(0)
             .reference("YKI-EXAM-1")
             .organizerCompensation(new BigDecimal("66.50"))
+            .frSource("Asiakas")
+            .frMatriculationExam(true)
             .build()
         )
       )
@@ -59,7 +61,7 @@ class PaymentReportXlsxViewTest {
       .build();
 
     final MockHttpServletResponse response = new MockHttpServletResponse();
-    new PaymentReportXlsxView(report, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30))
+    new PaymentReportXlsxView(report, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), false)
       .render(Map.of(), new MockHttpServletRequest(), response);
 
     assertEquals(
@@ -118,6 +120,58 @@ class PaymentReportXlsxViewTest {
         List.of("Testiorganisaatio", "2", "66.50"),
         cellTexts(workbook.getSheet("Laskutusoikeus").getRow(1))
       );
+    }
+  }
+
+  @Test
+  void clerkWorkbookIncludesFreeRegistrationDetailsAndMissingValues() throws Exception {
+    final ClerkPaymentReportDTO report = ClerkPaymentReportDTO
+      .builder()
+      .rows(
+        List.of(
+          ClerkPaymentReportRowDTO
+            .builder()
+            .organizerCompensation(BigDecimal.ZERO)
+            .frSource("KOSKI, Asiakas")
+            .frIsForeign(null)
+            .frMatriculationExam(true)
+            .frEb(false)
+            .frDia(true)
+            .frHigherEducationConcluded(false)
+            .frHigherEducationEnrolled(true)
+            .build(),
+          ClerkPaymentReportRowDTO.builder().organizerCompensation(new BigDecimal("100")).build()
+        )
+      )
+      .organizerSummaries(List.of())
+      .build();
+    final MockHttpServletResponse response = new MockHttpServletResponse();
+    new PaymentReportXlsxView(report, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), true)
+      .render(Map.of(), new MockHttpServletRequest(), response);
+
+    try (final XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+      final var sheet = workbook.getSheet("Tutkintomaksut");
+      assertEquals(22, sheet.getRow(0).getLastCellNum());
+      assertEquals(
+        List.of(
+          "Maksuttomuuden lähde",
+          "Ulkomainen tutkinto",
+          "Ylioppilastutkinto",
+          "EB-tutkinto",
+          "DIA-tutkinto",
+          "Korkeakoulututkinto",
+          "Korkeakouluopinnot"
+        ),
+        cellTexts(sheet.getRow(0)).subList(15, 22)
+      );
+      assertEquals(
+        List.of("KOSKI, Asiakas", "-", "Kyllä", "Ei", "Kyllä", "Ei", "Kyllä"),
+        cellTexts(sheet.getRow(1)).subList(15, 22)
+      );
+      assertEquals(List.of("", "-", "-", "-", "-", "-", "-"), cellTexts(sheet.getRow(2)).subList(15, 22));
+      assertEquals(0, sheet.getRow(1).getCell(14).getNumericCellValue());
+      assertEquals(100, sheet.getRow(2).getCell(14).getNumericCellValue());
+      assertEquals(3, workbook.getSheet("Laskutusoikeus").getRow(0).getLastCellNum());
     }
   }
 

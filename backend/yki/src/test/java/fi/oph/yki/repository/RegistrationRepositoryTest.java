@@ -2,6 +2,7 @@ package fi.oph.yki.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fi.oph.yki.Factory;
@@ -9,6 +10,7 @@ import fi.oph.yki.PostgresTestcontainerConfig;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamPayment;
 import fi.oph.yki.model.ExamSession;
+import fi.oph.yki.model.FreeRegistration;
 import fi.oph.yki.model.Organizer;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Registration;
@@ -132,7 +134,11 @@ class RegistrationRepositoryTest {
     persistPaymentReportRegistration(session, "1.2.3.5.4", RegistrationState.CANCELLED);
     persistPaymentReportRegistration(session, "1.2.3.5.5", RegistrationState.EXPIRED);
     final Registration free = persistPaymentReportRegistration(session, "1.2.3.5.6", RegistrationState.COMPLETED);
-    entityManager.persist(Factory.freeRegistration(free));
+    final FreeRegistration freeRegistration = Factory.freeRegistration(free);
+    freeRegistration.setIsForeignEducation(null);
+    freeRegistration.setDia(true);
+    freeRegistration.setHigherEducationEnrolled(true);
+    entityManager.persist(freeRegistration);
     entityManager.flush();
 
     assertEquals(
@@ -146,7 +152,17 @@ class RegistrationRepositoryTest {
       null
     );
     assertFalse(rows.get(0).getFreeRegistration());
+    assertNull(rows.get(0).getFrSource());
+    assertNull(rows.get(0).getFrMatriculationExam());
     assertTrue(rows.get(2).getFreeRegistration());
+    final PaymentReportProjection freeRow = rows.get(2);
+    assertEquals("KOSKI", freeRow.getFrSource());
+    assertNull(freeRow.getFrIsForeign());
+    assertEquals(true, freeRow.getFrMatriculationExam());
+    assertEquals(false, freeRow.getFrEb());
+    assertEquals(true, freeRow.getFrDia());
+    assertEquals(false, freeRow.getFrHigherEducationConcluded());
+    assertEquals(true, freeRow.getFrHigherEducationEnrolled());
   }
 
   @Test

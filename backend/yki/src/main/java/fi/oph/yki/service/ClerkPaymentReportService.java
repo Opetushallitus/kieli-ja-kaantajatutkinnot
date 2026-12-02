@@ -125,6 +125,25 @@ public class ClerkPaymentReportService {
       .partialExamWrite(subtests.contains(PartialExamType.WRITE) ? 1 : 0)
       .reference(joinValues(personRows.stream().map(PaymentReportProjection::getReference)))
       .organizerCompensation(organizerCompensation(registrations))
+      .frSource(
+        joinValues(
+          registrations
+            .stream()
+            .map(PaymentReportProjection::getFrSource)
+            .map(ClerkPaymentReportService::formatFrSource)
+            .distinct()
+        )
+      )
+      .frIsForeign(anyTrue(registrations.stream().map(PaymentReportProjection::getFrIsForeign)))
+      .frMatriculationExam(anyTrue(registrations.stream().map(PaymentReportProjection::getFrMatriculationExam)))
+      .frEb(anyTrue(registrations.stream().map(PaymentReportProjection::getFrEb)))
+      .frDia(anyTrue(registrations.stream().map(PaymentReportProjection::getFrDia)))
+      .frHigherEducationConcluded(
+        anyTrue(registrations.stream().map(PaymentReportProjection::getFrHigherEducationConcluded))
+      )
+      .frHigherEducationEnrolled(
+        anyTrue(registrations.stream().map(PaymentReportProjection::getFrHigherEducationEnrolled))
+      )
       .build();
   }
 
@@ -203,6 +222,14 @@ public class ClerkPaymentReportService {
         ? EnumSet.of(PartialExamType.LISTEN, PartialExamType.WRITE)
         : EnumSet.of(partialExamType);
     };
+  }
+
+  private static String formatFrSource(final String source) {
+    return "USER".equals(source) ? "Asiakas" : source;
+  }
+
+  private static Boolean anyTrue(final Stream<Boolean> values) {
+    return values.filter(Objects::nonNull).reduce((first, second) -> first || second).orElse(null);
   }
 
   private static String joinValues(final Stream<String> values) {

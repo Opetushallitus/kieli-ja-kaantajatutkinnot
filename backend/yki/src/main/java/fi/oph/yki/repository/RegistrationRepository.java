@@ -202,7 +202,14 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
     value = """
       SELECT
         r.id                               AS registrationId,
-        EXISTS (SELECT 1 FROM free_registration fr WHERE fr.registration_id = r.id) AS freeRegistration,
+        (fr.free_registration_id IS NOT NULL) AS freeRegistration,
+        fr.source                          AS frSource,
+        fr.is_foreign                      AS frIsForeign,
+        fr.matriculation_exam              AS frMatriculationExam,
+        fr.eb                              AS frEb,
+        fr.dia                             AS frDia,
+        fr.higher_education_concluded      AS frHigherEducationConcluded,
+        fr.higher_education_enrolled       AS frHigherEducationEnrolled,
         p.oid                              AS personOid,
         p.last_name                        AS lastName,
         p.first_name                       AS firstName,
@@ -224,6 +231,7 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
       INNER JOIN organizer o        ON es.organizer_id = o.id
       LEFT  JOIN exam_session oes   ON r.original_exam_session_id = oes.id
       LEFT  JOIN exam_date oed      ON oes.exam_date_id = oed.id
+      LEFT  JOIN free_registration fr ON fr.registration_id = r.id
       LEFT  JOIN exam_payment_new epn ON epn.registration_id = r.id AND epn.state = 'PAID'
       WHERE r.state IN ('COMPLETED', 'PAID_AND_CANCELLED')
         AND (CAST(:examSessionId AS bigint) IS NULL OR es.id = :examSessionId)

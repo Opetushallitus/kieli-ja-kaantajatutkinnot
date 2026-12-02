@@ -20,5 +20,12 @@ public record ClerkPaymentReportRowDTO(
   int partialExamSpeak,
   int partialExamWrite,
   String reference,
-  BigDecimal organizerCompensation
+  BigDecimal organizerCompensation,
+  String frSource,
+  Boolean frIsForeign,
+  Boolean frMatriculationExam,
+  Boolean frEb,
+  Boolean frDia,
+  Boolean frHigherEducationConcluded,
+  Boolean frHigherEducationEnrolled
 ) {}

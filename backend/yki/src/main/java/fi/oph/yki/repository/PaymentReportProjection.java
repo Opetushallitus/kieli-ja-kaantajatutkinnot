@@ -10,6 +10,13 @@ import java.time.LocalDateTime;
 public interface PaymentReportProjection {
   Long getRegistrationId();
   boolean getFreeRegistration();
+  String getFrSource();
+  Boolean getFrIsForeign();
+  Boolean getFrMatriculationExam();
+  Boolean getFrEb();
+  Boolean getFrDia();
+  Boolean getFrHigherEducationConcluded();
+  Boolean getFrHigherEducationEnrolled();
   String getPersonOid();
   String getLastName();
   String getFirstName();

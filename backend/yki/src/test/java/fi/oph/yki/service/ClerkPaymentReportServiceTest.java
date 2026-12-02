@@ -14,10 +14,12 @@ import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamPayment;
 import fi.oph.yki.model.ExamSession;
+import fi.oph.yki.model.FreeRegistration;
 import fi.oph.yki.model.Organizer;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.ExamSessionType;
+import fi.oph.yki.model.type.FreeRegistrationSource;
 import fi.oph.yki.model.type.PartialExamType;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.repository.RegistrationRepository;
@@ -111,6 +113,13 @@ public class ClerkPaymentReportServiceTest {
     assertSubtests(row, 1, 1, 1, 1);
     assertEquals("YKI-EXAM-1", row.reference());
     assertAmount("100", row.organizerCompensation());
+    assertNull(row.frSource());
+    assertNull(row.frIsForeign());
+    assertNull(row.frMatriculationExam());
+    assertNull(row.frEb());
+    assertNull(row.frDia());
+    assertNull(row.frHigherEducationConcluded());
+    assertNull(row.frHigherEducationEnrolled());
   }
 
   @Test
@@ -192,6 +201,9 @@ public class ClerkPaymentReportServiceTest {
     assertAmount("0", report.rows().get(0).organizerCompensation());
     assertEquals(1, report.organizerSummaries().get(0).registrationCount());
     assertAmount("0", report.organizerSummaries().get(0).organizerCompensation());
+    assertEquals("KOSKI", report.rows().get(0).frSource());
+    assertEquals(true, report.rows().get(0).frMatriculationExam());
+    assertEquals(false, report.rows().get(0).frIsForeign());
   }
 
   @Test
@@ -216,6 +228,60 @@ public class ClerkPaymentReportServiceTest {
     assertAmount("50", report.rows().get(0).organizerCompensation());
     assertEquals(2, report.organizerSummaries().get(0).registrationCount());
     assertAmount("50", report.organizerSummaries().get(0).organizerCompensation());
+    assertEquals("KOSKI", report.rows().get(0).frSource());
+    assertEquals(true, report.rows().get(0).frMatriculationExam());
+    assertEquals(false, report.rows().get(0).frIsForeign());
+  }
+
+  @Test
+  public void testGroupedFreeRegistrationsMergeSourcesAndEducationFlags() {
+    final Organizer organizer = persistOrganizer(ORGANIZER_OID);
+    final ExamSession session = persistExamSession(organizer, persistExamDate(ExamSessionType.READ_SPEAK), "KESKI");
+    final Person person = persistPerson("1.2.3.4.5", "Free", "Partial");
+    final Registration read = persistRegistration(person, session, RegistrationState.COMPLETED, PartialExamType.READ);
+    final FreeRegistration freeRead = Factory.freeRegistration(read);
+    freeRead.setIsForeignEducation(null);
+    freeRead.setHigherEducationConcluded(true);
+    testEntityManager.persist(freeRead);
+
+    final Registration speak = persistRegistration(
+      person,
+      session,
+      RegistrationState.PAID_AND_CANCELLED,
+      PartialExamType.SPEAK
+    );
+    final FreeRegistration freeSpeak = Factory.freeRegistration(speak);
+    freeSpeak.setSource(FreeRegistrationSource.USER);
+    freeSpeak.setIsForeignEducation(null);
+    freeSpeak.setMatriculationExam(false);
+    freeSpeak.setEb(true);
+    freeSpeak.setDia(true);
+    freeSpeak.setHigherEducationEnrolled(true);
+    testEntityManager.persist(freeSpeak);
+    persistPayment(speak, "YKI-FREE-1", LocalDateTime.of(2026, 3, 15, 10, 0));
+    persistPayment(speak, "YKI-FREE-2", LocalDateTime.of(2026, 3, 15, 10, 5));
+
+    final ClerkPaymentReportDTO report = getPaymentReport();
+    assertEquals(1, report.rows().size());
+    final ClerkPaymentReportRowDTO row = report.rows().get(0);
+    assertEquals("KOSKI, Asiakas", row.frSource());
+    assertNull(row.frIsForeign());
+    assertEquals(true, row.frMatriculationExam());
+    assertEquals(true, row.frEb());
+    assertEquals(true, row.frDia());
+    assertEquals(true, row.frHigherEducationConcluded());
+    assertEquals(true, row.frHigherEducationEnrolled());
+    assertSubtests(row, 1, 0, 1, 0);
+    assertAmount("0", row.organizerCompensation());
+    assertEquals(2, report.organizerSummaries().get(0).registrationCount());
+    assertAmount("0", report.organizerSummaries().get(0).organizerCompensation());
+
+    final FreeRegistration sameSource = testEntityManager.find(FreeRegistration.class, freeSpeak.getId());
+    sameSource.setSource(FreeRegistrationSource.KOSKI);
+    sameSource.setIsForeignEducation(false);
+    final ClerkPaymentReportRowDTO updated = getPaymentReport().rows().get(0);
+    assertEquals("KOSKI", updated.frSource());
+    assertEquals(false, updated.frIsForeign());
   }
 
   @Test

@@ -26,6 +26,6 @@ public class ClerkPaymentReportController {
   @Operation(tags = TAG, summary = "Download payment report as Excel")
   public AbstractXlsxView getPaymentReportExcel(@ModelAttribute @Valid final ClerkPaymentReportRequestDTO request) {
     final ClerkPaymentReportDTO report = clerkPaymentReportService.getPaymentReport(request);
-    return new PaymentReportXlsxView(report, request.from(), request.to());
+    return new PaymentReportXlsxView(report, request.from(), request.to(), true);
   }
 }

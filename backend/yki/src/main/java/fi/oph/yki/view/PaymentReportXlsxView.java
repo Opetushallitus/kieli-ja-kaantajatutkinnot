@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import lombok.NonNull;
@@ -49,14 +50,31 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
     "Laskutusoikeus yhteensä (€)"
   );
 
+  private static final List<String> FREE_REGISTRATION_HEADERS = List.of(
+    "Maksuttomuuden lähde",
+    "Ulkomainen tutkinto",
+    "Ylioppilastutkinto",
+    "EB-tutkinto",
+    "DIA-tutkinto",
+    "Korkeakoulututkinto",
+    "Korkeakouluopinnot"
+  );
+
   private final ClerkPaymentReportDTO report;
   private final LocalDate from;
   private final LocalDate to;
+  private final boolean includeFreeRegistrationDetails;
 
-  public PaymentReportXlsxView(final ClerkPaymentReportDTO report, final LocalDate from, final LocalDate to) {
+  public PaymentReportXlsxView(
+    final ClerkPaymentReportDTO report,
+    final LocalDate from,
+    final LocalDate to,
+    final boolean includeFreeRegistrationDetails
+  ) {
     this.report = report;
     this.from = from;
     this.to = to;
+    this.includeFreeRegistrationDetails = includeFreeRegistrationDetails;
   }
 
   @Override
@@ -82,7 +100,11 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
   private void writeRegistrations(final Workbook workbook, final CellStyle amountStyle) {
     final Sheet sheet = workbook.createSheet("Tutkintomaksut");
 
-    createExcelHeader((XSSFWorkbook) workbook, sheet, HEADERS);
+    final List<String> headers = new ArrayList<>(HEADERS);
+    if (includeFreeRegistrationDetails) {
+      headers.addAll(FREE_REGISTRATION_HEADERS);
+    }
+    createExcelHeader((XSSFWorkbook) workbook, sheet, headers);
 
     for (int i = 0; i < report.rows().size(); i++) {
       final Row row = sheet.createRow(i + 1);
@@ -107,9 +129,18 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
       row.createCell(++ci).setCellValue(data.partialExamWrite());
       setNullableValue(row.createCell(++ci), data.reference());
       setAmount(row.createCell(++ci), data.organizerCompensation(), amountStyle);
+      if (includeFreeRegistrationDetails) {
+        setNullableValue(row.createCell(++ci), data.frSource());
+        row.createCell(++ci).setCellValue(formatBoolean(data.frIsForeign()));
+        row.createCell(++ci).setCellValue(formatBoolean(data.frMatriculationExam()));
+        row.createCell(++ci).setCellValue(formatBoolean(data.frEb()));
+        row.createCell(++ci).setCellValue(formatBoolean(data.frDia()));
+        row.createCell(++ci).setCellValue(formatBoolean(data.frHigherEducationConcluded()));
+        row.createCell(++ci).setCellValue(formatBoolean(data.frHigherEducationEnrolled()));
+      }
     }
 
-    autoresizeExcelColumns(sheet, HEADERS);
+    autoresizeExcelColumns(sheet, headers);
   }
 
   private void writeOrganizerSummaries(final Workbook workbook, final CellStyle amountStyle) {
@@ -128,6 +159,10 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
     }
 
     autoresizeExcelColumns(sheet, SUMMARY_HEADERS);
+  }
+
+  private static String formatBoolean(final Boolean value) {
+    return value == null ? "-" : value ? "Kyllä" : "Ei";
   }
 
   private static void setAmount(final Cell cell, final BigDecimal amount, final CellStyle amountStyle) {
