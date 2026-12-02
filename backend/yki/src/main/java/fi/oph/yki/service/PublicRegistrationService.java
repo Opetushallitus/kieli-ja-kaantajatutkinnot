@@ -27,6 +27,7 @@ import fi.oph.yki.model.type.PartialExamType;
 import fi.oph.yki.model.type.RegistrationKind;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.onr.OnrService;
+import fi.oph.yki.repository.ConflictingRegistrationProjection;
 import fi.oph.yki.repository.ExamSessionRepository;
 import fi.oph.yki.repository.IdentityRepository;
 import fi.oph.yki.repository.PersonRepository;
@@ -114,12 +115,16 @@ public class PublicRegistrationService {
       return buildErrorResponse(PublicRegistrationInitErrorDTO.builder().closed(true).build());
     }
 
-    final List<Registration> conflicting = findConflictingRegistrations(identity, examSession, partialExamType);
-    if (!conflicting.isEmpty()) {
-      final Registration other = conflicting.get(0);
+    final Optional<ConflictingRegistrationProjection> conflicting = findConflictingRegistration(
+      identity,
+      examSession,
+      partialExamType
+    );
+    if (conflicting.isPresent()) {
+      final ConflictingRegistrationProjection other = conflicting.get();
       final PublicOtherExamSessionRegistrationDTO otherDTO = PublicOtherExamSessionRegistrationDTO
         .builder()
-        .id(other.getExamSession().getId())
+        .id(other.getExamSessionId())
         .registrationId(other.getId())
         .state(other.getState())
         .build();
@@ -271,12 +276,12 @@ public class PublicRegistrationService {
     return admissionCount >= maxParticipants;
   }
 
-  private List<Registration> findConflictingRegistrations(
+  private Optional<ConflictingRegistrationProjection> findConflictingRegistration(
     final Identity identity,
     final ExamSession examSession,
     final PartialExamType partialExamType
   ) {
-    return registrationRepository.findConflictingRegistrations(
+    return registrationRepository.findConflictingRegistration(
       identity.getId(),
       examSession.getExamDate().getId(),
       examSession.getId(),

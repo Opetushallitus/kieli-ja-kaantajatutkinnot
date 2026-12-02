@@ -948,4 +948,12 @@ $$ LANGUAGE plpgsql
             ON registration (exam_session_id, kind, state, partial_exam_type);
         ]]></sql>
     </changeSet>
+
+    <!-- For the conflicting registrations check in v2 registration init. CONCURRENTLY as above. -->
+    <changeSet id="2026-12-01-add-registration-identity-id-index" author="jrkkp" runInTransaction="false">
+        <sql><![CDATA[
+            CREATE INDEX CONCURRENTLY IF NOT EXISTS registration_identity_id_idx
+            ON registration (identity_id);
+        ]]></sql>
+    </changeSet>
 </databaseChangeLog>
