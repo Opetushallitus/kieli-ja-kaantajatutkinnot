@@ -143,7 +143,7 @@ public class ClerkExamSessionServiceTest {
       assertEquals(2, workbook.getNumberOfSheets());
       assertEquals("Tutkintomaksut", workbook.getSheetName(0));
       assertEquals("Laskutusoikeus", workbook.getSheetName(1));
-      assertEquals(15, workbook.getSheetAt(0).getRow(0).getLastCellNum());
+      assertEquals(14, workbook.getSheetAt(0).getRow(0).getLastCellNum());
     }
     verify(clerkPaymentReportService).getPaymentReport(request, session.getId());
     verifyNoInteractions(onrService);

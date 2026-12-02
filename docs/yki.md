@@ -91,7 +91,12 @@ Both reports include `COMPLETED` and `PAID_AND_CANCELLED` registrations. Eligibl
 free registrations are included with zero compensation. They count towards the
 summary's registration count but do not increase its euro total. Rows are grouped
 by person and session, with subtests in separate columns and compensation counted
-once per registration, even when it has multiple payment records.
+once per registration, even when it has multiple payment records. Registrations for
+the same person and session are on separate rows when their statuses differ.
+Both reports show `COMPLETED` as `Maksanut` and `PAID_AND_CANCELLED` as
+`Maksanut ja Peruttu`, including free registrations.
+
+The payment timestamp and payment reference are included only in the clerk report.
 
 ## Localizations
 

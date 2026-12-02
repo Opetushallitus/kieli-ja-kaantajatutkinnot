@@ -152,6 +152,8 @@ class RegistrationRepositoryTest {
       null
     );
     assertFalse(rows.get(0).getFreeRegistration());
+    assertEquals("COMPLETED", rows.get(0).getRegistrationState());
+    assertEquals("PAID_AND_CANCELLED", rows.get(1).getRegistrationState());
     assertNull(rows.get(0).getFrSource());
     assertNull(rows.get(0).getFrMatriculationExam());
     assertTrue(rows.get(2).getFreeRegistration());

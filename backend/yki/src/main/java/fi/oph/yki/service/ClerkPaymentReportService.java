@@ -6,6 +6,7 @@ import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRequestDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
 import fi.oph.yki.model.type.ExamSessionType;
 import fi.oph.yki.model.type.PartialExamType;
+import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.repository.PaymentReportProjection;
 import fi.oph.yki.repository.RegistrationRepository;
 import fi.oph.yki.util.CodeNameMapper;
@@ -30,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ClerkPaymentReportService {
 
-  private record PersonInExamSession(String personOid, Long examSessionId) {}
+  private record PersonInExamSession(String personOid, Long examSessionId, RegistrationState registrationState) {}
 
   private final RegistrationRepository registrationRepository;
   private final OrganizationService organizationService;
@@ -62,7 +63,12 @@ public class ClerkPaymentReportService {
       .stream()
       .collect(
         Collectors.groupingBy(
-          row -> new PersonInExamSession(row.getPersonOid(), row.getExamSessionId()),
+          row ->
+            new PersonInExamSession(
+              row.getPersonOid(),
+              row.getExamSessionId(),
+              RegistrationState.valueOf(row.getRegistrationState())
+            ),
           LinkedHashMap::new,
           Collectors.toList()
         )
@@ -105,6 +111,7 @@ public class ClerkPaymentReportService {
       .lastName(row.getLastName())
       .firstName(row.getFirstName())
       .email(row.getEmail())
+      .registrationState(RegistrationState.valueOf(row.getRegistrationState()))
       .paidAt(
         joinValues(personRows.stream().map(PaymentReportProjection::getPaidAt).map(DateUtil::formatOptionalDateTime))
       )

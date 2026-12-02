@@ -202,6 +202,7 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
     value = """
       SELECT
         r.id                               AS registrationId,
+        CAST(r.state AS text)              AS registrationState,
         (fr.free_registration_id IS NOT NULL) AS freeRegistration,
         fr.source                          AS frSource,
         fr.is_foreign                      AS frIsForeign,

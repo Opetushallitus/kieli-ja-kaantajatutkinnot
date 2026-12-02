@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportOrganizerSummaryDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
+import fi.oph.yki.model.type.RegistrationState;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -33,6 +34,7 @@ class PaymentReportXlsxViewTest {
             .lastName("Henkilö")
             .firstName("Testi")
             .email("test@example.com")
+            .registrationState(RegistrationState.PAID_AND_CANCELLED)
             .paidAt("2026-03-15 10:30:00")
             .examDate(LocalDate.of(2026, 6, 15))
             .examLanguage("suomi")
@@ -45,6 +47,11 @@ class PaymentReportXlsxViewTest {
             .organizerCompensation(new BigDecimal("66.50"))
             .frSource("Asiakas")
             .frMatriculationExam(true)
+            .build(),
+          ClerkPaymentReportRowDTO
+            .builder()
+            .registrationState(RegistrationState.COMPLETED)
+            .organizerCompensation(BigDecimal.ZERO)
             .build()
         )
       )
@@ -76,7 +83,7 @@ class PaymentReportXlsxViewTest {
           "Sukunimi",
           "Etunimet",
           "Sähköpostiosoite",
-          "Maksun aikaleima",
+          "Tila",
           "Koepäivä",
           "Alkuperäinen koepäivä",
           "Kieli",
@@ -85,7 +92,6 @@ class PaymentReportXlsxViewTest {
           "Puheen ymmärtäminen",
           "Puhuminen",
           "Kirjoittaminen",
-          "Maksun yksilöintitunnus",
           "Järjestäjäkorvaus (€)"
         ),
         cellTexts(workbook.getSheet("Tutkintomaksut").getRow(0))
@@ -96,7 +102,7 @@ class PaymentReportXlsxViewTest {
           "Henkilö",
           "Testi",
           "test@example.com",
-          "2026-03-15 10:30:00",
+          "Maksanut ja Peruttu",
           "2026-06-15",
           "",
           "suomi",
@@ -105,12 +111,12 @@ class PaymentReportXlsxViewTest {
           "0",
           "1",
           "0",
-          "YKI-EXAM-1",
           "66.50"
         ),
         cellTexts(workbook.getSheet("Tutkintomaksut").getRow(1))
       );
-      assertEquals(66.5, workbook.getSheet("Tutkintomaksut").getRow(1).getCell(14).getNumericCellValue());
+      assertEquals(66.5, workbook.getSheet("Tutkintomaksut").getRow(1).getCell(13).getNumericCellValue());
+      assertEquals("Maksanut", cellTexts(workbook.getSheet("Tutkintomaksut").getRow(2)).get(4));
 
       assertEquals(
         List.of("Järjestäjä", "Ilmoittautumisia (kpl)", "Laskutusoikeus yhteensä (€)"),
@@ -132,6 +138,9 @@ class PaymentReportXlsxViewTest {
           ClerkPaymentReportRowDTO
             .builder()
             .organizerCompensation(BigDecimal.ZERO)
+            .registrationState(RegistrationState.COMPLETED)
+            .paidAt("2026-03-15 10:30:00")
+            .reference("YKI-EXAM-1")
             .frSource("KOSKI, Asiakas")
             .frIsForeign(null)
             .frMatriculationExam(true)
@@ -140,7 +149,11 @@ class PaymentReportXlsxViewTest {
             .frHigherEducationConcluded(false)
             .frHigherEducationEnrolled(true)
             .build(),
-          ClerkPaymentReportRowDTO.builder().organizerCompensation(new BigDecimal("100")).build()
+          ClerkPaymentReportRowDTO
+            .builder()
+            .organizerCompensation(new BigDecimal("100"))
+            .registrationState(RegistrationState.PAID_AND_CANCELLED)
+            .build()
         )
       )
       .organizerSummaries(List.of())
@@ -151,7 +164,14 @@ class PaymentReportXlsxViewTest {
 
     try (final XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
       final var sheet = workbook.getSheet("Tutkintomaksut");
-      assertEquals(22, sheet.getRow(0).getLastCellNum());
+      assertEquals(23, sheet.getRow(0).getLastCellNum());
+      assertEquals("Tila", cellTexts(sheet.getRow(0)).get(4));
+      assertEquals("Maksun aikaleima", cellTexts(sheet.getRow(0)).get(5));
+      assertEquals("Maksun yksilöintitunnus", cellTexts(sheet.getRow(0)).get(14));
+      assertEquals("Maksanut", cellTexts(sheet.getRow(1)).get(4));
+      assertEquals("Maksanut ja Peruttu", cellTexts(sheet.getRow(2)).get(4));
+      assertEquals("2026-03-15 10:30:00", cellTexts(sheet.getRow(1)).get(5));
+      assertEquals("YKI-EXAM-1", cellTexts(sheet.getRow(1)).get(14));
       assertEquals(
         List.of(
           "Maksuttomuuden lähde",
@@ -162,15 +182,15 @@ class PaymentReportXlsxViewTest {
           "Korkeakoulututkinto",
           "Korkeakouluopinnot"
         ),
-        cellTexts(sheet.getRow(0)).subList(15, 22)
+        cellTexts(sheet.getRow(0)).subList(16, 23)
       );
       assertEquals(
         List.of("KOSKI, Asiakas", "-", "Kyllä", "Ei", "Kyllä", "Ei", "Kyllä"),
-        cellTexts(sheet.getRow(1)).subList(15, 22)
+        cellTexts(sheet.getRow(1)).subList(16, 23)
       );
-      assertEquals(List.of("", "-", "-", "-", "-", "-", "-"), cellTexts(sheet.getRow(2)).subList(15, 22));
-      assertEquals(0, sheet.getRow(1).getCell(14).getNumericCellValue());
-      assertEquals(100, sheet.getRow(2).getCell(14).getNumericCellValue());
+      assertEquals(List.of("", "-", "-", "-", "-", "-", "-"), cellTexts(sheet.getRow(2)).subList(16, 23));
+      assertEquals(0, sheet.getRow(1).getCell(15).getNumericCellValue());
+      assertEquals(100, sheet.getRow(2).getCell(15).getNumericCellValue());
       assertEquals(3, workbook.getSheet("Laskutusoikeus").getRow(0).getLastCellNum());
     }
   }

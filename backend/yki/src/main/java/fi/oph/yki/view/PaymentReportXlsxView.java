@@ -8,6 +8,7 @@ import static fi.oph.yki.view.ExamSessionXlsxView.setNullableValue;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportOrganizerSummaryDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
+import fi.oph.yki.model.type.RegistrationState;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
@@ -31,6 +32,7 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
     "Sukunimi",
     "Etunimet",
     "Sähköpostiosoite",
+    "Tila",
     "Maksun aikaleima",
     "Koepäivä",
     "Alkuperäinen koepäivä",
@@ -63,18 +65,18 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
   private final ClerkPaymentReportDTO report;
   private final LocalDate from;
   private final LocalDate to;
-  private final boolean includeFreeRegistrationDetails;
+  private final boolean isClerkReport;
 
   public PaymentReportXlsxView(
     final ClerkPaymentReportDTO report,
     final LocalDate from,
     final LocalDate to,
-    final boolean includeFreeRegistrationDetails
+    final boolean isClerkReport
   ) {
     this.report = report;
     this.from = from;
     this.to = to;
-    this.includeFreeRegistrationDetails = includeFreeRegistrationDetails;
+    this.isClerkReport = isClerkReport;
   }
 
   @Override
@@ -101,8 +103,11 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
     final Sheet sheet = workbook.createSheet("Tutkintomaksut");
 
     final List<String> headers = new ArrayList<>(HEADERS);
-    if (includeFreeRegistrationDetails) {
+    if (isClerkReport) {
       headers.addAll(FREE_REGISTRATION_HEADERS);
+    } else {
+      headers.remove("Maksun aikaleima");
+      headers.remove("Maksun yksilöintitunnus");
     }
     createExcelHeader((XSSFWorkbook) workbook, sheet, headers);
 
@@ -115,7 +120,10 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
       setNullableValue(row.createCell(++ci), data.lastName());
       setNullableValue(row.createCell(++ci), data.firstName());
       setNullableValue(row.createCell(++ci), data.email());
-      setNullableValue(row.createCell(++ci), data.paidAt());
+      row.createCell(++ci).setCellValue(formatRegistrationState(data.registrationState()));
+      if (isClerkReport) {
+        setNullableValue(row.createCell(++ci), data.paidAt());
+      }
       setNullableValue(row.createCell(++ci), data.examDate() != null ? data.examDate().toString() : null);
       setNullableValue(
         row.createCell(++ci),
@@ -127,9 +135,11 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
       row.createCell(++ci).setCellValue(data.partialExamListen());
       row.createCell(++ci).setCellValue(data.partialExamSpeak());
       row.createCell(++ci).setCellValue(data.partialExamWrite());
-      setNullableValue(row.createCell(++ci), data.reference());
+      if (isClerkReport) {
+        setNullableValue(row.createCell(++ci), data.reference());
+      }
       setAmount(row.createCell(++ci), data.organizerCompensation(), amountStyle);
-      if (includeFreeRegistrationDetails) {
+      if (isClerkReport) {
         setNullableValue(row.createCell(++ci), data.frSource());
         row.createCell(++ci).setCellValue(formatBoolean(data.frIsForeign()));
         row.createCell(++ci).setCellValue(formatBoolean(data.frMatriculationExam()));
@@ -159,6 +169,14 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
     }
 
     autoresizeExcelColumns(sheet, SUMMARY_HEADERS);
+  }
+
+  private static String formatRegistrationState(final RegistrationState state) {
+    return switch (state) {
+      case COMPLETED -> "Maksanut";
+      case PAID_AND_CANCELLED -> "Maksanut ja Peruttu";
+      default -> throw new IllegalArgumentException("Unexpected registration state in payment report: " + state);
+    };
   }
 
   private static String formatBoolean(final Boolean value) {

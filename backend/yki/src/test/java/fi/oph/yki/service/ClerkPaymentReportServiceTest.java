@@ -105,6 +105,7 @@ public class ClerkPaymentReportServiceTest {
     assertEquals("Henkilö", row.lastName());
     assertEquals("Testi", row.firstName());
     assertEquals("test@example.com", row.email());
+    assertEquals(RegistrationState.COMPLETED, row.registrationState());
     assertEquals("2026-03-15 10:30:00", row.paidAt());
     assertEquals(EXAM_DATE, row.examDate());
     assertNull(row.originalExamDate());
@@ -123,7 +124,7 @@ public class ClerkPaymentReportServiceTest {
   }
 
   @Test
-  public void testRegistrationsOfOnePersonInOneExamSessionAreOneRow() {
+  public void testRegistrationsOfOnePersonInOneExamSessionWithSameStateAreOneRow() {
     final Organizer organizer = persistOrganizer(ORGANIZER_OID);
     final ExamSession examSession = persistExamSession(organizer, persistExamDate(ExamSessionType.READ_SPEAK), "KESKI");
 
@@ -137,7 +138,7 @@ public class ClerkPaymentReportServiceTest {
     final Registration speak = persistRegistration(
       person,
       examSession,
-      RegistrationState.PAID_AND_CANCELLED,
+      RegistrationState.COMPLETED,
       PartialExamType.SPEAK
     );
     persistPayment(read, "YKI-EXAM-READ", LocalDateTime.of(2026, 3, 15, 10, 0, 0));
@@ -147,6 +148,7 @@ public class ClerkPaymentReportServiceTest {
 
     assertEquals(1, report.rows().size());
     final ClerkPaymentReportRowDTO row = report.rows().get(0);
+    assertEquals(RegistrationState.COMPLETED, row.registrationState());
     assertSubtests(row, 1, 0, 1, 0);
     assertEquals("2026-03-15 10:00:00, 2026-03-16 11:00:00", row.paidAt());
     assertEquals("YKI-EXAM-READ, YKI-EXAM-SPEAK", row.reference());
@@ -207,7 +209,7 @@ public class ClerkPaymentReportServiceTest {
   }
 
   @Test
-  public void testMixedFreeAndPaidPartialRegistrationsKeepBothSubtestsButOnlyPaidCompensation() {
+  public void testDifferentStatesAreSeparateRowsWithTheirOwnSubtestsAndCompensation() {
     final Organizer organizer = persistOrganizer(ORGANIZER_OID);
     final ExamSession session = persistExamSession(organizer, persistExamDate(ExamSessionType.READ_SPEAK), "KESKI");
     final Person person = persistPerson("1.2.3.4.5", "Mixed", "Partial");
@@ -223,14 +225,23 @@ public class ClerkPaymentReportServiceTest {
     persistPayment(paid, "YKI-PAID-2", LocalDateTime.of(2026, 3, 15, 10, 5));
 
     final ClerkPaymentReportDTO report = getPaymentReport();
-    assertEquals(1, report.rows().size());
-    assertSubtests(report.rows().get(0), 1, 0, 1, 0);
-    assertAmount("50", report.rows().get(0).organizerCompensation());
+    assertEquals(2, report.rows().size());
+    final ClerkPaymentReportRowDTO freeRow = report.rows().get(0);
+    final ClerkPaymentReportRowDTO paidRow = report.rows().get(1);
+    assertEquals(RegistrationState.COMPLETED, freeRow.registrationState());
+    assertEquals(RegistrationState.PAID_AND_CANCELLED, paidRow.registrationState());
+    assertSubtests(freeRow, 1, 0, 0, 0);
+    assertSubtests(paidRow, 0, 0, 1, 0);
+    assertAmount("0", freeRow.organizerCompensation());
+    assertAmount("50", paidRow.organizerCompensation());
+    assertNull(freeRow.reference());
+    assertEquals("YKI-PAID-1, YKI-PAID-2", paidRow.reference());
     assertEquals(2, report.organizerSummaries().get(0).registrationCount());
     assertAmount("50", report.organizerSummaries().get(0).organizerCompensation());
-    assertEquals("KOSKI", report.rows().get(0).frSource());
-    assertEquals(true, report.rows().get(0).frMatriculationExam());
-    assertEquals(false, report.rows().get(0).frIsForeign());
+    assertEquals("KOSKI", freeRow.frSource());
+    assertEquals(true, freeRow.frMatriculationExam());
+    assertEquals(false, freeRow.frIsForeign());
+    assertNull(paidRow.frSource());
   }
 
   @Test
@@ -244,12 +255,7 @@ public class ClerkPaymentReportServiceTest {
     freeRead.setHigherEducationConcluded(true);
     testEntityManager.persist(freeRead);
 
-    final Registration speak = persistRegistration(
-      person,
-      session,
-      RegistrationState.PAID_AND_CANCELLED,
-      PartialExamType.SPEAK
-    );
+    final Registration speak = persistRegistration(person, session, RegistrationState.COMPLETED, PartialExamType.SPEAK);
     final FreeRegistration freeSpeak = Factory.freeRegistration(speak);
     freeSpeak.setSource(FreeRegistrationSource.USER);
     freeSpeak.setIsForeignEducation(null);

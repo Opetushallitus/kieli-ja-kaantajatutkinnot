@@ -1,5 +1,6 @@
 package fi.oph.yki.api.dto.clerk;
 
+import fi.oph.yki.model.type.RegistrationState;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import lombok.Builder;
@@ -10,6 +11,7 @@ public record ClerkPaymentReportRowDTO(
   String lastName,
   String firstName,
   String email,
+  RegistrationState registrationState,
   String paidAt,
   LocalDate examDate,
   LocalDate originalExamDate,
