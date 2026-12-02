@@ -207,10 +207,10 @@ function* cancelRegistrationSaga() {
       yield select(registrationSelector);
     yield call(
       axiosInstance.delete,
-      APIEndpoints.Registration.replace(
-        /:registrationId/,
-        `${registration.id}`,
-      ),
+      APIEndpoints.RegistrationDetails.replace(
+        /:examSessionId/,
+        `${registration.examSessionId}`,
+      ).replace(/:registrationId/, `${registration.id}`),
     );
     yield put(acceptCancelRegistration());
     yield put(resetPublicRegistration());

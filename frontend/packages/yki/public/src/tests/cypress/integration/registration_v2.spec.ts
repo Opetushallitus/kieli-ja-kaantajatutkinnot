@@ -716,7 +716,7 @@ describe('Registration feature at /v2', () => {
     mockDetails();
     const cancel = cy.spy().as('cancel');
     cy.useMswHandlers(
-      http.delete('/yki/api/registration/1338', () => {
+      http.delete(detailsPath, () => {
         cancel();
 
         return HttpResponse.json({ success: true });

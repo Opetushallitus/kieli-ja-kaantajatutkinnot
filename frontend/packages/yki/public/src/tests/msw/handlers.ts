@@ -429,6 +429,10 @@ export const handlers = [
   http.delete(APIEndpoints.Registration, () =>
     HttpResponse.json({ success: true }),
   ),
+  http.delete(
+    APIEndpoints.RegistrationDetails,
+    () => new HttpResponse(null, { status: 200 }),
+  ),
   http.get(APIEndpoints.ConfirmRegistration, ({ params }) => {
     const { registrationId } = params;
 

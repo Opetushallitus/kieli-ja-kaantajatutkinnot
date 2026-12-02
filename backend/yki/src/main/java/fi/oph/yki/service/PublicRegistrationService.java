@@ -14,6 +14,8 @@ import fi.oph.yki.api.dto.PublicRegistrationInitErrorDTO;
 import fi.oph.yki.api.dto.PublicRegistrationInitResponseDTO;
 import fi.oph.yki.api.dto.PublicRegistrationSubmitResponseDTO;
 import fi.oph.yki.api.dto.PublicRegistrationUserDTO;
+import fi.oph.yki.audit.AuditService;
+import fi.oph.yki.audit.YkiOperation;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamSession;
 import fi.oph.yki.model.ExamSessionLocation;
@@ -80,6 +82,7 @@ public class PublicRegistrationService {
   private final RegistrationLoginLinkService registrationLoginLinkService;
   private final RegistrationEmailService registrationEmailService;
   private final OnrService onrService;
+  private final AuditService auditService;
 
   private static final Map<ExamSessionType, Set<PartialExamType>> ALLOWED_PARTIAL_EXAM_TYPES = Map.of(
     ExamSessionType.FULL,
@@ -157,6 +160,32 @@ public class PublicRegistrationService {
 
     LOG.info("END: Init exam session {} registration success {}", initDTO.examSessionId(), registration.getId());
     return buildResponse(registration);
+  }
+
+  /**
+   * As in legacy, a user can cancel only their own registration that has not been submitted.
+   */
+  @Transactional
+  public void cancelRegistration(final Identity identity, final long examSessionId, final long registrationId) {
+    final Registration registration = registrationRepository
+      .findById(registrationId)
+      .filter(r -> r.getExamSession().getId() == examSessionId)
+      .orElseThrow(() -> new APIException(APIExceptionType.NOT_FOUND));
+
+    if (registration.getIdentity() == null || registration.getIdentity().getId() != identity.getId()) {
+      throw new APIException(APIExceptionType.REGISTRATION_NOT_OWNED);
+    }
+
+    if (registration.getState() != RegistrationState.STARTED) {
+      throw new APIException(APIExceptionType.REGISTRATION_NOT_STARTED);
+    }
+
+    registration.setState(RegistrationState.CANCELLED);
+    registrationRepository.save(registration);
+    insertChangeEvent(registration, identity, "CANCEL");
+    auditService.logPublicById(YkiOperation.CANCEL_REGISTRATION, Long.toString(registrationId));
+
+    LOG.info("Registration {} cancelled", registrationId);
   }
 
   /**
@@ -393,7 +422,7 @@ public class PublicRegistrationService {
     }
 
     // Step 8: Insert change event
-    insertSubmitChangeEvent(registration, identity);
+    insertChangeEvent(registration, identity, "SUBMIT");
 
     LOG.info("END: Registration id {} submitted successfully", registrationId);
 
@@ -409,9 +438,9 @@ public class PublicRegistrationService {
   /**
    * As in legacy, the author is the person of the identity, and null for an identity without one.
    */
-  private void insertSubmitChangeEvent(final Registration registration, final Identity identity) {
+  private void insertChangeEvent(final Registration registration, final Identity identity, final String event) {
     final RegistrationChangeEvent changeEvent = new RegistrationChangeEvent();
-    changeEvent.setEvent("SUBMIT");
+    changeEvent.setEvent(event);
     changeEvent.setRegistrationId(registration.getId());
     changeEvent.setExamSessionId(registration.getExamSession().getId());
     changeEvent.setRegistrationState(registration.getState());
