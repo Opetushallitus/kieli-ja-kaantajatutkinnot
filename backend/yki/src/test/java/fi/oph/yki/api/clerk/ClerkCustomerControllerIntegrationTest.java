@@ -26,6 +26,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -41,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 @AutoConfigureTestEntityManager
 @ActiveProfiles("test-postgres")
 @Import(PostgresTestcontainerConfig.class)
+@TestPropertySource(properties = "app.v2.enabled=true")
 @Transactional
 // The audit log reads the clerk's OID from the user name (AuditUtil.getOptionalClerkOid), so the
 // name must be an OID.
@@ -107,17 +109,17 @@ class ClerkCustomerControllerIntegrationTest {
     );
   }
 
-  private static String individualisedOf(final String oid) {
-    return String.format("$.content[?(@.person.oid == '%s')].person.individualised", oid);
+  private static String notIndividualisedOf(final String oid) {
+    return String.format("$.content[?(@.person.oid == '%s')].person.notIndividualised", oid);
   }
 
   @Test
-  public void testSearchReturnsIndividualisedStatus() throws Exception {
+  public void testSearchReturnsWhoIsNotIndividualised() throws Exception {
     search("{}")
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.totalElements").value(3))
-      .andExpect(jsonPath(individualisedOf(NOT_INDIVIDUALISED_OID)).value(false))
-      .andExpect(jsonPath(individualisedOf(INDIVIDUALISED_OID)).value(true));
+      .andExpect(jsonPath(notIndividualisedOf(NOT_INDIVIDUALISED_OID)).value(true))
+      .andExpect(jsonPath(notIndividualisedOf(INDIVIDUALISED_OID)).value(false));
   }
 
   @Test
@@ -126,7 +128,7 @@ class ClerkCustomerControllerIntegrationTest {
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.totalElements").value(1))
       .andExpect(jsonPath("$.content[0].person.oid").value(NOT_INDIVIDUALISED_OID))
-      .andExpect(jsonPath("$.content[0].person.individualised").value(false))
+      .andExpect(jsonPath("$.content[0].person.notIndividualised").value(true))
       // application.yaml: app.henkilo-ui.url is untuva unless henkilo-ui-url is set.
       .andExpect(
         jsonPath("$.content[0].person.onrUrl")

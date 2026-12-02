@@ -101,7 +101,7 @@ export const ClerkCustomersListing = ({
     {
       key: 'name',
       title: t('listing.columns.name'),
-      render: ({ person, registrationsCount }) => (
+      render: ({ person }) => (
         <div>
           <Link
             to={
@@ -117,7 +117,7 @@ export const ClerkCustomersListing = ({
             }
           >{`${person.firstName} ${person.lastName}`}</Link>
           <p>{formatPersonIdentifier(person.ssn, person.birthdate)}</p>
-          {person.individualised !== true && registrationsCount > 0 ? (
+          {person.notIndividualised ? (
             <div className="columns" style={{ gap: '0.25rem' }}>
               <NotIndividualisedIcon onrUrl={person.onrUrl} />
               {person.oid}
