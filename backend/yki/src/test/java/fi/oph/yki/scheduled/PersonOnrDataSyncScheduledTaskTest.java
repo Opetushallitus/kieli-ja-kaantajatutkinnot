@@ -12,6 +12,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class PersonOnrDataSyncScheduledTaskTest {
 
@@ -28,6 +29,7 @@ class PersonOnrDataSyncScheduledTaskTest {
     personRepository = Mockito.mock(PersonRepository.class);
     onrService = Mockito.mock(OnrService.class);
     task = new PersonOnrDataSyncScheduledTask(personRepository, onrService, new PersonOnrSyncService(personRepository));
+    ReflectionTestUtils.setField(task, "v2Enabled", true);
   }
 
   private void givenOnePersonToCheck() {
@@ -98,5 +100,14 @@ class PersonOnrDataSyncScheduledTaskTest {
     task.syncPersonOnrData();
 
     Mockito.verifyNoInteractions(onrService);
+  }
+
+  @Test
+  void doesNothingWhenV2IsDisabled() {
+    ReflectionTestUtils.setField(task, "v2Enabled", false);
+
+    task.syncPersonOnrData();
+
+    Mockito.verifyNoInteractions(personRepository, onrService);
   }
 }
