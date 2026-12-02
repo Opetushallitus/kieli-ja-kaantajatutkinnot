@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -188,6 +189,25 @@ class PublicRegistrationControllerTest {
       )
       .andExpect(status().isBadRequest())
       .andExpect(jsonPath("$.errorCode").value("registrationNotOwned"));
+  }
+
+  @Test
+  public void testCancelRegistration() throws Exception {
+    mockMvc.perform(delete("/v2/api/examSession/1/registration/2").with(csrf())).andExpect(status().isOk());
+
+    verify(publicRegistrationService).cancelRegistration(identity, 1L, 2L);
+  }
+
+  @Test
+  public void testCancelRegistrationNotStartedIsBadRequest() throws Exception {
+    doThrow(new APIException(APIExceptionType.REGISTRATION_NOT_STARTED))
+      .when(publicRegistrationService)
+      .cancelRegistration(identity, 1L, 2L);
+
+    mockMvc
+      .perform(delete("/v2/api/examSession/1/registration/2").with(csrf()))
+      .andExpect(status().isBadRequest())
+      .andExpect(jsonPath("$.errorCode").value("registrationNotStarted"));
   }
 
   @Test

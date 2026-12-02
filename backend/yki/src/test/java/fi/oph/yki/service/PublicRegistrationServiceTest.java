@@ -24,6 +24,8 @@ import fi.oph.yki.api.dto.PublicRegistrationInitDTO;
 import fi.oph.yki.api.dto.PublicRegistrationInitResponseDTO;
 import fi.oph.yki.api.dto.PublicRegistrationSubmitResponseDTO;
 import fi.oph.yki.api.dto.PublicRegistrationUserDTO;
+import fi.oph.yki.audit.AuditService;
+import fi.oph.yki.audit.YkiOperation;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamSession;
 import fi.oph.yki.model.Identity;
@@ -124,9 +126,12 @@ public class PublicRegistrationServiceTest {
 
   private PublicRegistrationService publicRegistrationService;
 
+  private AuditService auditService;
+
   @BeforeEach
   public void setup() {
     registrationEmailService = mock(RegistrationEmailService.class);
+    auditService = mock(AuditService.class);
     publicRegistrationService =
       new PublicRegistrationService(
         registrationRepository,
@@ -137,7 +142,8 @@ public class PublicRegistrationServiceTest {
         new PaymentLinkService(paymentLinkRepository, new UUIDSource()),
         new RegistrationLoginLinkService(registrationLoginLinkRepository, new UUIDSource()),
         registrationEmailService,
-        onrService
+        onrService,
+        auditService
       );
   }
 
@@ -1111,6 +1117,80 @@ public class PublicRegistrationServiceTest {
       registration.getId(),
       APIExceptionType.REGISTRATION_CLOSED
     );
+  }
+
+  @Test
+  public void testCancelRegistration() {
+    final Identity identity = persistIdentity();
+    final Registration registration = persistStartedRegistration(identity);
+
+    publicRegistrationService.cancelRegistration(identity, registration.getExamSession().getId(), registration.getId());
+
+    final Registration cancelled = registrationRepository.findById(registration.getId()).orElseThrow();
+    assertEquals(RegistrationState.CANCELLED, cancelled.getState());
+    final List<RegistrationChangeEvent> events = registrationChangeEventRepository.findAll();
+    assertEquals(1, events.size());
+    assertEquals("CANCEL", events.get(0).getEvent());
+    assertEquals(registration.getId(), events.get(0).getRegistrationId());
+    assertEquals(RegistrationState.CANCELLED, events.get(0).getRegistrationState());
+    assertEquals("USER", events.get(0).getAuthorType());
+    verify(auditService).logPublicById(YkiOperation.CANCEL_REGISTRATION, Long.toString(registration.getId()));
+  }
+
+  @Test
+  public void testCancelRegistrationOfOtherIdentityThrows() {
+    final Registration registration = persistStartedRegistration(persistIdentity());
+
+    assertCancelRegistrationThrows(
+      persistIdentity(),
+      registration.getExamSession().getId(),
+      registration.getId(),
+      APIExceptionType.REGISTRATION_NOT_OWNED
+    );
+  }
+
+  @Test
+  public void testCancelRegistrationInOtherExamSessionThrows() {
+    final Identity identity = persistIdentity();
+    final Registration registration = persistStartedRegistration(identity);
+
+    assertCancelRegistrationThrows(
+      identity,
+      registration.getExamSession().getId() + 1,
+      registration.getId(),
+      APIExceptionType.NOT_FOUND
+    );
+  }
+
+  @Test
+  public void testCancelSubmittedRegistrationThrows() {
+    final Identity identity = persistIdentity();
+    final Registration registration = persistStartedRegistration(identity);
+    registration.setState(RegistrationState.SUBMITTED);
+    entityManager.merge(registration);
+    entityManager.flush();
+
+    assertCancelRegistrationThrows(
+      identity,
+      registration.getExamSession().getId(),
+      registration.getId(),
+      APIExceptionType.REGISTRATION_NOT_STARTED
+    );
+  }
+
+  private void assertCancelRegistrationThrows(
+    final Identity identity,
+    final long examSessionId,
+    final long registrationId,
+    final APIExceptionType exceptionType
+  ) {
+    final APIException ex = assertThrows(
+      APIException.class,
+      () -> publicRegistrationService.cancelRegistration(identity, examSessionId, registrationId)
+    );
+    assertEquals(exceptionType, ex.getExceptionType());
+    assertEquals(0, registrationChangeEventRepository.count());
+    verifyNoInteractions(auditService);
   }
 
   private void assertCreateLoginLinkThrows(
