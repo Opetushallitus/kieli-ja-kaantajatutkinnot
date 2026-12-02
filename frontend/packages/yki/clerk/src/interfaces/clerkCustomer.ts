@@ -20,8 +20,8 @@ export interface CustomerPerson {
   postOffice?: string;
   zip?: string;
   email?: string;
-  // From ONR. Missing when ONR has not been asked yet.
-  individualised?: boolean;
+  // The backend decides when the "not individualised" icon shows.
+  notIndividualised?: boolean;
   // The person in the ONR UI. Only clerks get it.
   onrUrl?: string;
 }
@@ -178,7 +178,7 @@ export interface ClerkCustomerSummaryResponse {
     postOffice: string | null;
     zip: string | null;
     email: string | null;
-    individualised: boolean | null;
+    notIndividualised: boolean;
     onrUrl: string | null;
   };
   registrationsCount: number;

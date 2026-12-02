@@ -187,11 +187,8 @@ export const handlers = [
         return searchTerms.every((term) => searchableText.includes(term));
       };
 
-      // As in the backend: not individualised, and has a registration.
       const matchesIndividualisation = (customer: (typeof allCustomers)[0]) =>
-        !body.onlyNotIndividualised ||
-        (customer.person.individualised !== true &&
-          customer.registrationsCount > 0);
+        !body.onlyNotIndividualised || !!customer.person.notIndividualised;
 
       const filtered = allCustomers
         .filter(matchesSearchTerms)

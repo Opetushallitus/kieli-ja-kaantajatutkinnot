@@ -1,12 +1,16 @@
 package fi.oph.yki.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
 
 import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
 import fi.oph.yki.api.dto.clerk.ClerkCustomerSearchRequestDTO;
+import fi.oph.yki.api.dto.clerk.ClerkCustomerSummaryDTO;
 import fi.oph.yki.audit.AuditService;
 import fi.oph.yki.audit.LoggerImpl;
 import fi.oph.yki.config.Constants;
@@ -34,6 +38,7 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -50,6 +55,9 @@ class ClerkCustomerServiceTest {
   // The OID of Factory.person().
   private static final String PERSON_OID = "1.2.3.4.5";
   private static final String INDIVIDUALISED_PERSON_OID = "1.2.3.4.6";
+  // ONR has not been asked yet.
+  private static final String NO_STATUS_PERSON_OID = "1.2.3.4.7";
+  private static final String NO_REGISTRATION_PERSON_OID = "1.2.3.4.8";
   private static final String HENKILO_UI_URL = "https://virkailija.example.fi/henkilo-ui";
 
   @Resource
@@ -83,6 +91,7 @@ class ClerkCustomerServiceTest {
     clerkCustomerService =
       new ClerkCustomerService(personRepository, organizerRepository, registrationRepository, onrService, auditService);
     ReflectionTestUtils.setField(clerkCustomerService, "henkiloUiUrl", HENKILO_UI_URL);
+    ReflectionTestUtils.setField(clerkCustomerService, "v2Enabled", true);
     when(onrService.getPersonalData(PERSON_OID)).thenReturn(new PersonalDataDTO());
 
     // A person whom ONR has not individualised, with one registration to the organiser's session.
@@ -108,30 +117,55 @@ class ClerkCustomerServiceTest {
     entityManager.clear();
   }
 
+  private static boolean isNotIndividualised(final Page<ClerkCustomerSummaryDTO> customers, final String oid) {
+    return customers
+      .getContent()
+      .stream()
+      .filter(customer -> customer.person().oid().equals(oid))
+      .findFirst()
+      .orElseThrow()
+      .person()
+      .notIndividualised();
+  }
+
   @Test
-  public void testClerkGetsIndividualisedStatus() throws Exception {
+  public void testClerkSeesNotIndividualisedPerson() throws Exception {
     final var customers = clerkCustomerService.searchClerkCustomers(
       PageRequest.of(0, 10),
       ClerkCustomerSearchRequestDTO.builder().build()
     );
 
-    assertEquals(false, customers.getContent().get(0).person().individualised());
-    assertEquals(false, clerkCustomerService.getClerkCustomerDetails(PERSON_OID).person().individualised());
+    assertTrue(customers.getContent().get(0).person().notIndividualised());
+    assertTrue(clerkCustomerService.getClerkCustomerDetails(PERSON_OID).person().notIndividualised());
   }
 
   @Test
-  public void testOrganiserGetsIndividualisedStatus() throws Exception {
+  public void testOrganiserSeesNotIndividualisedPerson() throws Exception {
     final var customers = clerkCustomerService.searchOrganizerCustomers(
       PageRequest.of(0, 10),
       ClerkCustomerSearchRequestDTO.builder().build(),
       organizer.getOid()
     );
 
-    assertEquals(false, customers.getContent().get(0).person().individualised());
-    assertEquals(
-      false,
-      clerkCustomerService.getCustomerDetails(PERSON_OID, organizer.getOid()).person().individualised()
+    assertTrue(customers.getContent().get(0).person().notIndividualised());
+    assertTrue(clerkCustomerService.getCustomerDetails(PERSON_OID, organizer.getOid()).person().notIndividualised());
+  }
+
+  @Test
+  public void testOnlyPersonsWithRegistrationWithoutIndividualisationAreNotIndividualised() throws Exception {
+    persistPerson(INDIVIDUALISED_PERSON_OID, true, true);
+    persistPerson(NO_STATUS_PERSON_OID, null, true);
+    persistPerson(NO_REGISTRATION_PERSON_OID, false, false);
+
+    final var customers = clerkCustomerService.searchClerkCustomers(
+      PageRequest.of(0, 10),
+      ClerkCustomerSearchRequestDTO.builder().build()
     );
+
+    assertTrue(isNotIndividualised(customers, PERSON_OID));
+    assertFalse(isNotIndividualised(customers, INDIVIDUALISED_PERSON_OID));
+    assertTrue(isNotIndividualised(customers, NO_STATUS_PERSON_OID));
+    assertFalse(isNotIndividualised(customers, NO_REGISTRATION_PERSON_OID));
   }
 
   @Test
@@ -160,7 +194,7 @@ class ClerkCustomerServiceTest {
 
   @Test
   public void testClerkFilterReturnsOnlyNotIndividualisedPersons() throws Exception {
-    persistIndividualisedPersonWithRegistration();
+    persistPerson(INDIVIDUALISED_PERSON_OID, true, true);
 
     final var customers = clerkCustomerService.searchClerkCustomers(
       PageRequest.of(0, 10),
@@ -175,7 +209,7 @@ class ClerkCustomerServiceTest {
 
   @Test
   public void testOrganiserSearchIgnoresNotIndividualisedFilter() throws Exception {
-    persistIndividualisedPersonWithRegistration();
+    persistPerson(INDIVIDUALISED_PERSON_OID, true, true);
 
     final var customers = clerkCustomerService.searchOrganizerCustomers(
       PageRequest.of(0, 10),
@@ -189,18 +223,46 @@ class ClerkCustomerServiceTest {
     );
   }
 
-  private void persistIndividualisedPersonWithRegistration() {
-    final Person person = Factory.person();
-    person.setOid(INDIVIDUALISED_PERSON_OID);
-    person.setIndividualised(true);
-    person.setOnrLastSyncAt(LocalDateTime.now());
-    final Registration registration = Factory.registration(person);
-    // setup() cleared the entity manager, so load the participant and the session again.
-    registration.setParticipant(entityManager.find(Participant.class, participant.getId()));
-    registration.setExamSession(entityManager.find(ExamSession.class, examSession.getId()));
+  @Test
+  public void testV2DisabledUsesSsnAndIgnoresNotIndividualisedFilter() throws Exception {
+    ReflectionTestUtils.setField(clerkCustomerService, "v2Enabled", false);
+    // Not individualised, but has an SSN.
+    final PersonalDataDTO withSsn = new PersonalDataDTO();
+    withSsn.setOidHenkilo(PERSON_OID);
+    withSsn.setIdentityNumber("010170-960F");
+    when(onrService.getPersonalData(PERSON_OID)).thenReturn(withSsn);
+    when(onrService.listPersonDetails(anyList())).thenReturn(List.of(withSsn));
+    // Individualised, but has no SSN.
+    persistPerson(INDIVIDUALISED_PERSON_OID, true, true);
+    when(onrService.getPersonalData(INDIVIDUALISED_PERSON_OID)).thenReturn(new PersonalDataDTO());
 
+    final var customers = clerkCustomerService.searchClerkCustomers(
+      PageRequest.of(0, 10),
+      ClerkCustomerSearchRequestDTO.builder().onlyNotIndividualised(true).build()
+    );
+
+    assertEquals(2, customers.getTotalElements());
+    assertFalse(isNotIndividualised(customers, PERSON_OID));
+    assertTrue(isNotIndividualised(customers, INDIVIDUALISED_PERSON_OID));
+    assertFalse(clerkCustomerService.getClerkCustomerDetails(PERSON_OID).person().notIndividualised());
+    assertTrue(clerkCustomerService.getClerkCustomerDetails(INDIVIDUALISED_PERSON_OID).person().notIndividualised());
+  }
+
+  private void persistPerson(final String oid, final Boolean individualised, final boolean hasRegistration) {
+    final Person person = Factory.person();
+    person.setOid(oid);
+    person.setIndividualised(individualised);
+    person.setOnrLastSyncAt(individualised == null ? null : LocalDateTime.now());
     entityManager.persist(person);
-    entityManager.persist(registration);
+
+    if (hasRegistration) {
+      final Registration registration = Factory.registration(person);
+      // setup() cleared the entity manager, so load the participant and the session again.
+      registration.setParticipant(entityManager.find(Participant.class, participant.getId()));
+      registration.setExamSession(entityManager.find(ExamSession.class, examSession.getId()));
+      entityManager.persist(registration);
+    }
+
     entityManager.flush();
     entityManager.clear();
   }

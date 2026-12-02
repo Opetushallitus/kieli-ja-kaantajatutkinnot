@@ -21,11 +21,9 @@ import { formatPersonIdentifier } from 'utils/person';
 
 export const CustomerInformation = ({
   person,
-  hasRegistrations,
   route,
 }: {
   person: CustomerPerson | undefined;
-  hasRegistrations: boolean;
   route: RouteType;
 }) => {
   const dispatch = useDispatch();
@@ -75,7 +73,7 @@ export const CustomerInformation = ({
           <div>{formatPersonIdentifier(person.ssn, person.birthdate)}</div>
           <Label>{t('details.fields.oid')}</Label>
           <div className="columns" style={{ gap: '0.25rem' }}>
-            {person.individualised !== true && hasRegistrations && (
+            {person.notIndividualised && (
               <NotIndividualisedIcon onrUrl={person.onrUrl} />
             )}
             {person.oid}

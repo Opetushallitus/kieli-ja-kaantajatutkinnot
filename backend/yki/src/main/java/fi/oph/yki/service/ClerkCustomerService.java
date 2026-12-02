@@ -54,8 +54,22 @@ public class ClerkCustomerService {
   @Value("${app.henkilo-ui.url}")
   private String henkiloUiUrl;
 
+  // With v2 off, PersonOnrDataSyncScheduledTask does not fill the individualisation status, so the
+  // search does not filter by it.
+  @Value("${app.v2.enabled}")
+  private boolean v2Enabled;
+
   private String onrUrl(final String oid) {
     return String.format("%s/oppija/%s?permissionCheckService=YKI", henkiloUiUrl, oid);
+  }
+
+  // With v2 off, the rule from before the ONR sync: a person without an SSN.
+  private boolean isNotIndividualised(final Boolean individualised, final boolean hasRegistrations, final String ssn) {
+    if (!v2Enabled) {
+      return ssn == null || ssn.isEmpty();
+    }
+
+    return !Boolean.TRUE.equals(individualised) && hasRegistrations;
   }
 
   private ClerkCustomerRegistrationDTO registrationToDTO(final Registration registration) {
@@ -140,15 +154,22 @@ public class ClerkCustomerService {
   private ClerkCustomerDetailsDTO buildCustomerDetails(final String oid, final boolean includeOnrUrl) {
     auditService.logClerkById(YkiOperation.GET_CUSTOMER_DETAILS, oid);
     final var person = personRepository.getByOid(oid);
+    final var ssn = getIdentityNumber(person);
+
+    final var registrationsDTOs = registrationRepository
+      .getByPersonOid(oid)
+      .stream()
+      .map(this::registrationToDTO)
+      .toList();
 
     final var personDTO = ClerkCustomerPersonDTO
       .builder()
       .firstName(person.getFirstName())
       .lastName(person.getLastName())
-      .ssn(getIdentityNumber(person))
+      .ssn(ssn)
       .birthdate(personRepository.findLatestSubmittedBirthdate(oid))
       .oid(person.getOid())
-      .individualised(person.getIndividualised())
+      .notIndividualised(isNotIndividualised(person.getIndividualised(), !registrationsDTOs.isEmpty(), ssn))
       .onrUrl(includeOnrUrl ? onrUrl(person.getOid()) : null)
       .nationalityCode(person.getNationalityCode())
       .phoneNumber(person.getPhoneNumber())
@@ -157,12 +178,6 @@ public class ClerkCustomerService {
       .zip(person.getZip())
       .email(person.getEmail())
       .build();
-
-    final var registrationsDTOs = registrationRepository
-      .getByPersonOid(oid)
-      .stream()
-      .map(this::registrationToDTO)
-      .toList();
 
     return ClerkCustomerDetailsDTO.builder().person(personDTO).registrations(registrationsDTOs).build();
   }
@@ -173,6 +188,7 @@ public class ClerkCustomerService {
   ) throws ExecutionException, InterruptedException, JsonProcessingException, RuntimeException {
     final var personQuery = request.personQuery() == null ? "" : request.personQuery();
     final var queries = personQuery.split(" ");
+    final var onlyNotIndividualised = v2Enabled && request.onlyNotIndividualised();
 
     final var possibleHetu = HetuUtils.findValidHetu(queries);
     if (possibleHetu.isPresent()) {
@@ -190,7 +206,7 @@ public class ClerkCustomerService {
         request.examDateId(),
         request.languageCode(),
         request.levelCode(),
-        request.onlyNotIndividualised()
+        onlyNotIndividualised
       );
     }
 
@@ -202,7 +218,7 @@ public class ClerkCustomerService {
       request.examDateId(),
       request.languageCode(),
       request.levelCode(),
-      request.onlyNotIndividualised()
+      onlyNotIndividualised
     );
   }
 
@@ -244,7 +260,7 @@ public class ClerkCustomerService {
     if (request.levelCode() != null) {
       targetBuilder.setField("levelCode", request.levelCode());
     }
-    if (request.onlyNotIndividualised()) {
+    if (v2Enabled && request.onlyNotIndividualised()) {
       targetBuilder.setField("onlyNotIndividualised", Boolean.toString(true));
     }
 
@@ -290,18 +306,21 @@ public class ClerkCustomerService {
     final var oids = personsPage.getContent().stream().map(PersonSearchProjection::oid).toList();
     final var hetuByOid = getOidToHetuMap(oids);
 
-    return personsPage.map(person ->
-      ClerkCustomerSummaryDTO
+    return personsPage.map(person -> {
+      final var ssn = hetuByOid.get(person.oid());
+      final var registrationsCount = person.registrationsCount() == null ? 0 : person.registrationsCount();
+
+      return ClerkCustomerSummaryDTO
         .builder()
         .person(
           ClerkCustomerPersonDTO
             .builder()
             .firstName(person.firstName())
             .lastName(person.lastName())
-            .ssn(hetuByOid.get(person.oid()))
+            .ssn(ssn)
             .birthdate(person.birthdate())
             .oid(person.oid())
-            .individualised(person.individualised())
+            .notIndividualised(isNotIndividualised(person.individualised(), registrationsCount > 0, ssn))
             .onrUrl(includeOnrUrl ? onrUrl(person.oid()) : null)
             .nationalityCode(person.nationalityCode())
             .phoneNumber(person.phoneNumber())
@@ -309,8 +328,8 @@ public class ClerkCustomerService {
             .email(person.email())
             .build()
         )
-        .registrationsCount(person.registrationsCount() == null ? 0 : person.registrationsCount())
-        .build()
-    );
+        .registrationsCount(registrationsCount)
+        .build();
+    });
   }
 }
