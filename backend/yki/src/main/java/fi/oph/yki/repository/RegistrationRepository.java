@@ -93,7 +93,7 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
 
   @Query(
     value = """
-      SELECT r.*
+      SELECT r.id AS id, r.exam_session_id AS examSessionId, r.state::text AS state
       FROM registration r
       INNER JOIN exam_session es ON es.id = r.exam_session_id
       WHERE r.identity_id = :identityId
@@ -102,10 +102,12 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
         AND (es.id <> :examSessionId
              OR r.partial_exam_type::text = 'ALL_PARTS'
              OR :partialExamType IN ('ALL_PARTS', r.partial_exam_type::text))
+      ORDER BY r.id
+      LIMIT 1
     """,
     nativeQuery = true
   )
-  List<Registration> findConflictingRegistrations(
+  Optional<ConflictingRegistrationProjection> findConflictingRegistration(
     @Param("identityId") long identityId,
     @Param("examDateId") long examDateId,
     @Param("examSessionId") long examSessionId,
