@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -35,9 +36,18 @@ public class PersonOnrDataSyncScheduledTask {
   private final OnrService onrService;
   private final PersonOnrSyncService personOnrSyncService;
 
+  @Value("${app.v2.enabled}")
+  private boolean v2Enabled;
+
   @Scheduled(fixedRate = 3600, initialDelay = 60, timeUnit = TimeUnit.SECONDS)
   @SchedulerLock(name = "syncOnrPersonDataHandler", lockAtLeastFor = LOCK_AT_LEAST, lockAtMostFor = LOCK_AT_MOST)
   public void syncPersonOnrData() {
+    // Checked inside the lock, not with @ConditionalOnProperty: the lock is still taken, so
+    // ScheduledTaskMonitor sees the task run also when v2 is off.
+    if (!v2Enabled) {
+      return;
+    }
+
     try {
       final List<String> oids = personRepository
         .findPersonsForOnrCheck()
