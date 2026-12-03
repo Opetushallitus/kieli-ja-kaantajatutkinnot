@@ -186,8 +186,13 @@ module.exports = (appName, env, dirName, port, entryPage = "etusivu", isClerk = 
         "secure": false,
       },
       {
-        "context": [`/${CONTEXT_PATH}/api`],
+        "context": [`/${CONTEXT_PATH}/v2/login`],
         "target": env.proxy,
+        "secure": false,
+      },
+      {
+        "context": [`/${CONTEXT_PATH}/api`],
+        "target": env.proxyOld,
         "secure": false,
       },
       {
