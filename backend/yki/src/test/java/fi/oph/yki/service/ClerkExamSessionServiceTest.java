@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionDTO;
@@ -45,6 +46,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -505,115 +507,199 @@ public class ClerkExamSessionServiceTest {
     assertNull(byId.get(admission.getId()).queuePosition());
   }
 
-  @Test
-  public void testGetExamSessionExcel() throws Exception {
+  private ExamSession persistExamSession(final int maxParticipants) {
     final ExamDate examDate = Factory.examDate();
     final ExamSession examSession = Factory.examSession(examDate);
-    examSession.setMaxParticipants(2);
+    examSession.setMaxParticipants(maxParticipants);
 
     entityManager.persist(examDate);
     entityManager.persist(examSession);
 
-    final Person completedPerson = Factory.person();
-    final Registration completed = Factory.registration(completedPerson);
-    completed.setExamSession(examSession);
-    completed.setState(RegistrationState.COMPLETED);
-    completed.setCreatedAt(LocalDateTime.of(2026, 4, 1, 10, 0));
-    completed.setForm(objectMapper.createObjectNode().put("birthdate", "1990-01-01"));
+    return examSession;
+  }
 
-    final Person queuedPerson = Factory.person();
-    queuedPerson.setOid("1.2.3.4.6");
-    final Registration queued = Factory.registration(queuedPerson);
-    queued.setExamSession(examSession);
-    queued.setState(RegistrationState.SUBMITTED);
-    queued.setKind(RegistrationKind.QUEUE);
-    queued.setCreatedAt(LocalDateTime.of(2026, 4, 2, 10, 0));
-    queued.setForm(objectMapper.createObjectNode());
+  // oid null: registration without a person. form null: registration without a form.
+  private Registration persistRegistration(
+    final ExamSession examSession,
+    final String oid,
+    final RegistrationState state,
+    final RegistrationKind kind,
+    final LocalDateTime createdAt,
+    final ObjectNode form
+  ) {
+    Person person = null;
+    if (oid != null) {
+      person = Factory.person();
+      person.setOid(oid);
+      entityManager.persist(person);
+    }
 
-    final Person queueCancelledPerson = Factory.person();
-    queueCancelledPerson.setOid("1.2.3.4.7");
-    final Registration queueCancelled = Factory.registration(queueCancelledPerson);
-    queueCancelled.setExamSession(examSession);
-    queueCancelled.setState(RegistrationState.CANCELLED);
-    queueCancelled.setKind(RegistrationKind.QUEUE);
-    queueCancelled.setCreatedAt(LocalDateTime.of(2026, 4, 3, 10, 0));
-    queueCancelled.setForm(objectMapper.createObjectNode());
+    final Registration registration = Factory.registration(person);
+    registration.setExamSession(examSession);
+    registration.setState(state);
+    registration.setKind(kind);
+    registration.setCreatedAt(createdAt);
+    registration.setForm(form);
+    entityManager.persist(registration);
 
-    final Person noFormPerson = Factory.person();
-    noFormPerson.setOid("1.2.3.4.8");
-    final Registration noForm = Factory.registration(noFormPerson);
-    noForm.setExamSession(examSession);
-    noForm.setState(RegistrationState.EXPIRED);
-    noForm.setCreatedAt(LocalDateTime.of(2026, 4, 4, 10, 0));
+    return registration;
+  }
 
-    final Registration noPerson = Factory.registration(null);
-    noPerson.setExamSession(examSession);
-    noPerson.setState(RegistrationState.CANCELLED);
-    noPerson.setCreatedAt(LocalDateTime.of(2026, 4, 5, 10, 0));
-
-    final Person startedPerson = Factory.person();
-    startedPerson.setOid("1.2.3.4.9");
-    final Registration started = Factory.registration(startedPerson);
-    started.setExamSession(examSession);
-    started.setState(RegistrationState.STARTED);
-    started.setCreatedAt(LocalDateTime.of(2026, 4, 6, 10, 0));
-    started.setForm(objectMapper.createObjectNode());
-
-    // Admissions first: the database allows queue registrations only to a full exam session
-    entityManager.persist(completedPerson);
-    entityManager.persist(completed);
-    entityManager.persist(noFormPerson);
-    entityManager.persist(noForm);
-    entityManager.persist(noPerson);
-    entityManager.persist(startedPerson);
-    entityManager.persist(started);
-    entityManager.persist(queuedPerson);
-    entityManager.persist(queued);
-    entityManager.persist(queueCancelledPerson);
-    entityManager.persist(queueCancelled);
+  private Workbook downloadExcel(final ExamSession examSession) throws Exception {
     entityManager.flush();
     entityManager.clear();
-
-    final PersonalDataDTO personalDataDTO = new PersonalDataDTO();
-    personalDataDTO.setOidHenkilo(completedPerson.getOid());
-    personalDataDTO.setIdentityNumber("010190-9981");
-    when(onrService.listPersonDetails(any())).thenReturn(List.of(personalDataDTO));
 
     final MockHttpServletResponse response = new MockHttpServletResponse();
     clerkExamSessionService
       .getExamSessionExcel(examSession.getId())
       .render(Map.of(), new MockHttpServletRequest(), response);
 
-    try (final Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+    return new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()));
+  }
+
+  private static List<String> getOids(final Sheet sheet) {
+    return IntStream
+      .rangeClosed(1, sheet.getLastRowNum())
+      .mapToObj(i -> sheet.getRow(i).getCell(0).getStringCellValue())
+      .toList();
+  }
+
+  @Test
+  public void testGetExamSessionExcelCreatesSheetsAndHeaders() throws Exception {
+    final ExamSession examSession = persistExamSession(20);
+
+    try (final Workbook workbook = downloadExcel(examSession)) {
       assertEquals(4, workbook.getNumberOfSheets());
       assertEquals("Ilmoittautuneet", workbook.getSheetName(0));
       assertEquals("Jonossa", workbook.getSheetName(1));
       assertEquals("Maksanut ja peruttu", workbook.getSheetName(2));
       assertEquals("Peruttu tai erääntynyt", workbook.getSheetName(3));
 
-      final Sheet registered = workbook.getSheetAt(0);
-      final Row header = registered.getRow(0);
+      final Row header = workbook.getSheetAt(0).getRow(0);
       assertEquals("Hetu", header.getCell(3).getStringCellValue());
       assertEquals("Osakoe / Koe", header.getCell(6).getStringCellValue());
       assertEquals("Alkuperäinen tutkintopäivä", header.getCell(16).getStringCellValue());
       assertEquals(17, header.getLastCellNum());
+    }
+  }
 
-      assertEquals(1, registered.getLastRowNum());
-      assertEquals(completedPerson.getOid(), registered.getRow(1).getCell(0).getStringCellValue());
-      assertEquals("010190-9981", registered.getRow(1).getCell(3).getStringCellValue());
-      assertEquals("1990-01-01", registered.getRow(1).getCell(4).getStringCellValue());
-      assertEquals("Maksanut", registered.getRow(1).getCell(5).getStringCellValue());
-      assertEquals("Koko tutkinto", registered.getRow(1).getCell(6).getStringCellValue());
+  @Test
+  public void testGetExamSessionExcelWritesRegistrationRow() throws Exception {
+    final ExamSession examSession = persistExamSession(20);
+    persistRegistration(
+      examSession,
+      "1.2.3.4.5",
+      RegistrationState.COMPLETED,
+      RegistrationKind.ADMISSION,
+      LocalDateTime.of(2026, 4, 1, 10, 0),
+      objectMapper.createObjectNode().put("birthdate", "1990-01-01")
+    );
 
+    final PersonalDataDTO personalDataDTO = new PersonalDataDTO();
+    personalDataDTO.setOidHenkilo("1.2.3.4.5");
+    personalDataDTO.setIdentityNumber("010190-9981");
+    when(onrService.listPersonDetails(any())).thenReturn(List.of(personalDataDTO));
+
+    try (final Workbook workbook = downloadExcel(examSession)) {
+      final Row row = workbook.getSheetAt(0).getRow(1);
+      assertEquals("1.2.3.4.5", row.getCell(0).getStringCellValue());
+      assertEquals("010190-9981", row.getCell(3).getStringCellValue());
+      assertEquals("1990-01-01", row.getCell(4).getStringCellValue());
+      assertEquals("Maksanut", row.getCell(5).getStringCellValue());
+      assertEquals("Koko tutkinto", row.getCell(6).getStringCellValue());
+    }
+  }
+
+  @Test
+  public void testGetExamSessionExcelKeepsCancelledQueueRegistrationOnQueueSheet() throws Exception {
+    // The database allows queue registrations only to a full exam session, so the admission goes first
+    final ExamSession examSession = persistExamSession(1);
+    persistRegistration(
+      examSession,
+      "1.2.3.4.5",
+      RegistrationState.COMPLETED,
+      RegistrationKind.ADMISSION,
+      LocalDateTime.of(2026, 4, 1, 10, 0),
+      objectMapper.createObjectNode()
+    );
+    persistRegistration(
+      examSession,
+      "1.2.3.4.6",
+      RegistrationState.CANCELLED,
+      RegistrationKind.QUEUE,
+      LocalDateTime.of(2026, 4, 2, 10, 0),
+      objectMapper.createObjectNode()
+    );
+    persistRegistration(
+      examSession,
+      "1.2.3.4.7",
+      RegistrationState.SUBMITTED,
+      RegistrationKind.QUEUE,
+      LocalDateTime.of(2026, 4, 3, 10, 0),
+      objectMapper.createObjectNode()
+    );
+
+    try (final Workbook workbook = downloadExcel(examSession)) {
+      // Registrations still in the queue come before cancelled ones
       final Sheet queue = workbook.getSheetAt(1);
-      assertEquals(2, queue.getLastRowNum());
-      assertEquals(queuedPerson.getOid(), queue.getRow(1).getCell(0).getStringCellValue());
+      assertEquals(List.of("1.2.3.4.7", "1.2.3.4.6"), getOids(queue));
       assertEquals("Jonossa", queue.getRow(1).getCell(5).getStringCellValue());
-      assertEquals(queueCancelledPerson.getOid(), queue.getRow(2).getCell(0).getStringCellValue());
       assertEquals("Jonotus peruttu", queue.getRow(2).getCell(5).getStringCellValue());
 
-      assertEquals(0, workbook.getSheetAt(2).getLastRowNum());
-      assertEquals(0, workbook.getSheetAt(3).getLastRowNum());
+      assertEquals(List.of("1.2.3.4.5"), getOids(workbook.getSheetAt(0)));
+      assertEquals(List.of(), getOids(workbook.getSheetAt(2)));
+      assertEquals(List.of(), getOids(workbook.getSheetAt(3)));
+    }
+  }
+
+  @Test
+  public void testGetExamSessionExcelLeavesOutUnfinishedRegistrations() throws Exception {
+    final ExamSession examSession = persistExamSession(20);
+    persistRegistration(
+      examSession,
+      "1.2.3.4.5",
+      RegistrationState.COMPLETED,
+      RegistrationKind.ADMISSION,
+      LocalDateTime.of(2026, 4, 1, 10, 0),
+      objectMapper.createObjectNode()
+    );
+    // Started, never submitted
+    persistRegistration(
+      examSession,
+      "1.2.3.4.6",
+      RegistrationState.STARTED,
+      RegistrationKind.ADMISSION,
+      LocalDateTime.of(2026, 4, 2, 10, 0),
+      objectMapper.createObjectNode()
+    );
+    // Expired before it was submitted, so it has a person but no form
+    persistRegistration(
+      examSession,
+      "1.2.3.4.7",
+      RegistrationState.EXPIRED,
+      RegistrationKind.ADMISSION,
+      LocalDateTime.of(2026, 4, 3, 10, 0),
+      null
+    );
+    // Cancelled before it was submitted. Submitting saves the form and the person together, so a
+    // registration without a person never has a form: the form check leaves this one out.
+    persistRegistration(
+      examSession,
+      null,
+      RegistrationState.CANCELLED,
+      RegistrationKind.ADMISSION,
+      LocalDateTime.of(2026, 4, 4, 10, 0),
+      null
+    );
+
+    try (final Workbook workbook = downloadExcel(examSession)) {
+      final List<String> oids = IntStream
+        .range(0, workbook.getNumberOfSheets())
+        .mapToObj(i -> getOids(workbook.getSheetAt(i)))
+        .flatMap(List::stream)
+        .toList();
+
+      assertEquals(List.of("1.2.3.4.5"), oids);
     }
   }
 }
