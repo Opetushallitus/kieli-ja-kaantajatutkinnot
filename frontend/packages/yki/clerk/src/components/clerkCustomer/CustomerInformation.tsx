@@ -73,10 +73,11 @@ export const CustomerInformation = ({
           <div>{formatPersonIdentifier(person.ssn, person.birthdate)}</div>
           <Label>{t('details.fields.oid')}</Label>
           <div className="columns" style={{ gap: '0.25rem' }}>
-            {person.notIndividualised && (
-              <NotIndividualisedIcon onrUrl={person.onrUrl} />
+            {person.notIndividualised ? (
+              <NotIndividualisedIcon onrUrl={person.onrUrl} oid={person.oid} />
+            ) : (
+              person.oid
             )}
-            {person.oid}
           </div>
           <Label>{t('details.fields.nationality')}</Label>
           <div>

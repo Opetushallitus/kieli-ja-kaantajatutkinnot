@@ -1,5 +1,5 @@
 import { Close, Error } from '@mui/icons-material';
-import { IconButton, Popover, Stack } from '@mui/material';
+import { IconButton, Link as MuiLink, Popover, Stack } from '@mui/material';
 import { useState } from 'react';
 import { Trans } from 'react-i18next';
 import { Link } from 'react-router';
@@ -17,7 +17,15 @@ type ClerkCustomerSummaryRow = ClerkCustomerSummary & Row;
 
 // The backend gives the ONR link (onrUrl) only to clerks. Without it, the
 // popover shows the same text without a link, as organisers see it.
-export const NotIndividualisedIcon = ({ onrUrl }: { onrUrl?: string }) => {
+// With oid, the OID is shown after the icon. It does not look like a link,
+// but a click on it opens the same popover as the icon.
+export const NotIndividualisedIcon = ({
+  onrUrl,
+  oid,
+}: {
+  onrUrl?: string;
+  oid?: string;
+}) => {
   const { t } = usePublicTranslation({
     keyPrefix: 'yki.component.clerkCustomer.individualisation',
   });
@@ -33,6 +41,16 @@ export const NotIndividualisedIcon = ({ onrUrl }: { onrUrl?: string }) => {
       >
         <Error color="error" fontSize="large" />
       </IconButton>
+      {oid && (
+        <MuiLink
+          component="button"
+          color="inherit"
+          underline="none"
+          onClick={(e) => setAnchorElement(e.currentTarget)}
+        >
+          {oid}
+        </MuiLink>
+      )}
       <Popover
         open={isPopoverOpen}
         anchorEl={anchorElement}
@@ -119,8 +137,7 @@ export const ClerkCustomersListing = ({
           <p>{formatPersonIdentifier(person.ssn, person.birthdate)}</p>
           {person.notIndividualised ? (
             <div className="columns" style={{ gap: '0.25rem' }}>
-              <NotIndividualisedIcon onrUrl={person.onrUrl} />
-              {person.oid}
+              <NotIndividualisedIcon onrUrl={person.onrUrl} oid={person.oid} />
             </div>
           ) : (
             <p>{person.oid}</p>
