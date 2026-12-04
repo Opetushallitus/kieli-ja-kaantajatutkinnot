@@ -1,6 +1,9 @@
 package fi.oph.yki.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -34,7 +37,9 @@ class ExamSessionXlsxViewTest {
       final var person = Factory.person();
       person.setOid("1.2.3." + i);
       final var registration = Factory.registration(person);
+      registration.setId(i + 1L);
       registration.setExamSession(session);
+      registration.setForm(new ObjectMapper().createObjectNode());
       if (i == 3) {
         registration.setForm(new ObjectMapper().createObjectNode().put("birthdate", "1980-12-31"));
       }
@@ -49,13 +54,16 @@ class ExamSessionXlsxViewTest {
       personalData.add(data);
     }
     final var sessions = mock(ExamSessionRepository.class);
+    final var registrations = mock(RegistrationRepository.class);
     final var onr = mock(OnrService.class);
     when(sessions.getReferenceById(1L)).thenReturn(session);
+    when(registrations.getByExamSessionAndStateInAndFormIsNotNull(eq(session), anyList()))
+      .thenReturn(session.getRegistrations());
     when(onr.listPersonDetails(personalData.stream().map(PersonalDataDTO::getOidHenkilo).toList()))
       .thenReturn(personalData);
     final var service = new ClerkExamSessionService(
       sessions,
-      mock(RegistrationRepository.class),
+      registrations,
       mock(ExamDateRepository.class),
       mock(OrganizerRepository.class),
       mock(AuditService.class),
@@ -65,19 +73,20 @@ class ExamSessionXlsxViewTest {
     service.getExamSessionExcel(1L).render(Map.of(), new MockHttpServletRequest(), response);
 
     try (final var workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
-      final var sheet = workbook.getSheet("Tilaisuuden tiedot");
+      final var sheet = workbook.getSheet("Ilmoittautuneet");
+      assertNotNull(sheet, "The export must contain the registered participants sheet");
       final var formatter = new DataFormatter();
-      assertEquals("Hetu", sheet.getRow(0).getCell(6).getStringCellValue());
+      assertEquals("Hetu", sheet.getRow(0).getCell(3).getStringCellValue());
       final var expected = List.of("020502E902X", "", "", "", "");
       final var birthdays = List.of("2002-05-02", "2002-05-02", "2002-05-02", "1980-12-31", "");
-      assertEquals("Syntymäaika", sheet.getRow(0).getCell(7).getStringCellValue());
+      assertEquals("Syntymäaika", sheet.getRow(0).getCell(4).getStringCellValue());
       for (int i = 0; i < expected.size(); i++) {
-        assertEquals(expected.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(6)));
-        assertEquals(birthdays.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(7)));
+        assertEquals(expected.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(3)));
+        assertEquals(birthdays.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(4)));
         assertEquals("1.2.3." + i, sheet.getRow(i + 1).getCell(0).getStringCellValue());
       }
       assertEquals(6, sheet.getPhysicalNumberOfRows());
-      assertEquals(21, sheet.getRow(0).getPhysicalNumberOfCells());
+      assertEquals(17, sheet.getRow(0).getPhysicalNumberOfCells());
     }
   }
 }
