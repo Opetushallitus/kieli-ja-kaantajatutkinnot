@@ -20,6 +20,10 @@ export interface CustomerPerson {
   postOffice?: string;
   zip?: string;
   email?: string;
+  // The backend decides when the "not individualised" icon shows.
+  notIndividualised?: boolean;
+  // The person in the ONR UI. Only clerks get it.
+  onrUrl?: string;
 }
 
 export type ExamLocation = {
@@ -124,6 +128,7 @@ export type ClerkCustomerSearchParams = {
     examDateId?: number;
     languageCode?: string;
     levelCode?: string;
+    onlyNotIndividualised: boolean;
   };
   page: number;
   size: number;
@@ -173,6 +178,8 @@ export interface ClerkCustomerSummaryResponse {
     postOffice: string | null;
     zip: string | null;
     email: string | null;
+    notIndividualised: boolean;
+    onrUrl: string | null;
   };
   registrationsCount: number;
 }

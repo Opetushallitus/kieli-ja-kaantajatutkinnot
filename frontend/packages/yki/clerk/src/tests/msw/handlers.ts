@@ -142,6 +142,7 @@ export const handlers = [
         examDateId?: number;
         languageCode?: string;
         levelCode?: string;
+        onlyNotIndividualised?: boolean;
       };
 
       const getNumberParam = (urlParam: string, fallback: number) => {
@@ -186,7 +187,12 @@ export const handlers = [
         return searchTerms.every((term) => searchableText.includes(term));
       };
 
-      const filtered = allCustomers.filter(matchesSearchTerms);
+      const matchesIndividualisation = (customer: (typeof allCustomers)[0]) =>
+        !body.onlyNotIndividualised || !!customer.person.notIndividualised;
+
+      const filtered = allCustomers
+        .filter(matchesSearchTerms)
+        .filter(matchesIndividualisation);
       const start = page * size;
       const paged = filtered.slice(start, start + size);
       const totalElements = filtered.length;

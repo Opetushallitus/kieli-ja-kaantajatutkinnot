@@ -37,8 +37,6 @@ public class ScheduledTaskMonitor {
     Duration.ofMinutes(20), // interval: 179s
     "PARTICIPANTS_SYNC_HANDLER",
     Duration.ofHours(3), // interval: 59min
-    "SYNC_ONR_PARTICIPANT_DATA_HANDLER",
-    Duration.ofHours(3), // interval: 59min
     "EXAM_SESSION_STATISTICS_HANDLER",
     Duration.ofHours(3) // interval: 57min
   );
@@ -53,7 +51,9 @@ public class ScheduledTaskMonitor {
     "participantsSyncHandler",
     Duration.ofHours(3), // interval: 59min
     "examSessionSolkiSyncHandler",
-    Duration.ofHours(3) // interval: 59min
+    Duration.ofHours(3), // interval: 59min
+    "syncOnrPersonDataHandler",
+    Duration.ofHours(3) // interval: 60min
   );
 
   private final TaskLockRepository taskLockRepository;
@@ -64,7 +64,7 @@ public class ScheduledTaskMonitor {
   @SchedulerLock(name = "scheduledTaskMonitor", lockAtLeastFor = LOCK_AT_LEAST, lockAtMostFor = LOCK_AT_MOST)
   public void monitorScheduledTasks() {
     LOG.info("Monitoring scheduled tasks");
-    final boolean queueHandlerOwnedByThisBackend = isQueueHandlerOwnedByThisBackend();
+    final boolean queueHandlerOwnedByThisBackend = isOwnedByThisBackend(RuntimeFlag.REGISTRATION_QUEUE_HANDLER_OWNER);
     MONITORED_TASKS.forEach((@NonNull final String task, final Duration maxAge) -> {
       if (LEGACY_QUEUE_HANDLER.equals(task) && queueHandlerOwnedByThisBackend) {
         checkAge(QUEUE_HANDLER, maxAge, shedLockRepository.findAgeInSeconds(QUEUE_HANDLER), "shedlock");
@@ -113,12 +113,9 @@ public class ScheduledTaskMonitor {
     return result.toString();
   }
 
-  // Once this backend owns the queue, the legacy row only shows that the legacy scheduler is alive,
-  // and it stops being stamped altogether when the legacy handler is removed. The job is then
-  // monitored through this backend's ShedLock row instead.
-  private boolean isQueueHandlerOwnedByThisBackend() {
+  private boolean isOwnedByThisBackend(final String ownerFlag) {
     return runtimeFlagRepository
-      .findById(RuntimeFlag.REGISTRATION_QUEUE_HANDLER_OWNER)
+      .findById(ownerFlag)
       .map(flag -> RuntimeFlag.OWNER_JAVA.equals(flag.getValue()))
       .orElse(false);
   }

@@ -31,6 +31,8 @@ class ScheduledTaskMonitorTest {
     verify(shedLockRepository).findAgeInSeconds("personsSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("participantsSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("examSessionSolkiSyncHandler");
+    verify(shedLockRepository).findAgeInSeconds("syncOnrPersonDataHandler");
+    verify(taskLockRepository, never()).findAgeInSeconds("SYNC_ONR_PARTICIPANT_DATA_HANDLER");
   }
 
   @Test
@@ -86,12 +88,16 @@ class ScheduledTaskMonitorTest {
   }
 
   private static RuntimeFlagRepository runtimeFlagRepository(final String owner) {
+    return runtimeFlagRepository(RuntimeFlag.REGISTRATION_QUEUE_HANDLER_OWNER, owner);
+  }
+
+  private static RuntimeFlagRepository runtimeFlagRepository(final String flagName, final String owner) {
     final RuntimeFlagRepository runtimeFlagRepository = mock(RuntimeFlagRepository.class);
     if (owner != null) {
       final RuntimeFlag flag = new RuntimeFlag();
-      flag.setName(RuntimeFlag.REGISTRATION_QUEUE_HANDLER_OWNER);
+      flag.setName(flagName);
       flag.setValue(owner);
-      when(runtimeFlagRepository.findById(RuntimeFlag.REGISTRATION_QUEUE_HANDLER_OWNER)).thenReturn(Optional.of(flag));
+      when(runtimeFlagRepository.findById(flagName)).thenReturn(Optional.of(flag));
     }
     return runtimeFlagRepository;
   }
