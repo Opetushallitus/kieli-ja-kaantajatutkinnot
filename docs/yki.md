@@ -49,14 +49,16 @@ yarn yki:test:jest -- -u  # Regenerate snapshots
 
 ## Local payment report demo
 
-The payment report currently uses the example `organizer-compensation` values in
-`backend/yki/src/main/resources/application-dev.template`, not a database rate schedule.
-These are fictional amounts and must not be presented as confirmed compensation rates.
-Keep `exam-fee` too: it is separate customer pricing.
+The payment report uses database compensation schedules. Production migrations
+create the tables without rates; the real amounts have not been confirmed yet.
+The demo seed below supplies fictional rates, not confirmed compensation amounts.
+Keep `exam-fee`: it is separate customer pricing. The old
+`organizer-compensation` configuration is no longer used and can be removed from
+your local `application-dev.yaml`.
 
 1. Start Docker Desktop and, from the repository root, run
    `KIOS="$PWD" scripts/run-database.sh`. This starts the local `yki-postgres` container.
-2. Merge the `exam-fee`, `organizer-compensation`, `v2.enabled`, and local session
+2. Merge the `exam-fee`, `v2.enabled`, and local session
    cookie settings from the template into your local
    `backend/yki/src/main/resources/application-dev.yaml`. Preserve existing local
    settings rather than overwriting the file.
@@ -64,11 +66,14 @@ Keep `exam-fee` too: it is separate customer pricing.
    `(cd backend/yki && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev)`.
    Wait for startup and Liquibase migrations to complete.
 4. Run `bash scripts/seed-yki-payment-report-demo.sh` from the repository root. This
-   writes five fictional registrations with forms and payments to the local Docker
+   writes a fictional compensation schedule and five fictional registrations with forms and payments to the local Docker
    database for the bundled test organizer, visible in both the participant list and
    payment report. The printed exam date is in the previous calendar month
    at the time the script runs. It fails without making changes if those demo persons
-   already exist.
+   already exist or any compensation schedule exists. If the five demo persons
+   already exist but there are no compensation schedules yet, run
+   `bash scripts/seed-yki-payment-report-demo.sh --rates-only` instead. Neither
+   mode replaces existing compensation schedules.
 5. Start the clerk frontend against the backend using
    `KIOS="$PWD" scripts/run-frontend-clerk-no-msw.sh`. This sets the clerk package's
    `.env` to disable MSW. Open `http://localhost:4004/yki/v2/virkailija/maksuraportti`
@@ -91,12 +96,44 @@ Both reports include `COMPLETED` and `PAID_AND_CANCELLED` registrations. Eligibl
 free registrations are included with zero compensation. They count towards the
 summary's registration count but do not increase its euro total. Rows are grouped
 by person and session, with subtests in separate columns and compensation counted
-once per registration, even when it has multiple payment records. Registrations for
-the same person and session are on separate rows when their statuses differ.
+once per registration, even when it has multiple payment records. Separate partial
+registrations remain on one row even when their statuses differ.
 Both reports show `COMPLETED` as `Maksanut` and `PAID_AND_CANCELLED` as
-`Maksanut ja Peruttu`, including free registrations.
+`Maksanut ja Peruttu`, including free registrations. Statuses are comma-separated,
+with one value per registration, including repeated statuses.
 
-The payment timestamp and payment reference are included only in the clerk report.
+The clerk report keeps all columns, with comma-separated payment timestamps and
+references when there are multiple payments. The organiser report omits payment
+timestamps, payment references and free-registration source and education columns.
+Free-registration education flags remain single values, not comma-separated lists.
+Eligibility covers both subtests in a partial exam session: both registrations are
+free, or both are paid.
+
+### Compensation schedules
+
+`organizer_compensation_schedule.effective_from` selects the set of rates for an
+exam date: use the latest schedule on or before that date. The earliest schedule
+also covers older exam dates. Payment timestamps and original transferred exam
+dates do not affect this selection. One report can use several schedules, and its
+summary adds the resulting registration amounts.
+
+Each schedule has a complete set of rows in `organizer_compensation_rate`, one
+for every supported `(language_code, level_code)` combination. Each row has
+`full_exam`, `read`, `listen`, `write`, and `speak` amounts in euros (two decimal
+places, nonnegative). Full exams use `full_exam`; partial exams use the selected
+subtest amounts, adding both for `ALL_PARTS`. Rates may differ by language and level.
+
+There is no rate editor or scheduled job. Once the real amounts and effective
+date are confirmed, add them in a new data changeSet in the current YKI changelog.
+For future changes, add a new schedule and its complete rate set; do not overwrite
+earlier schedules if historical reports must keep their amounts. The application
+loads schedules once per report, not once per registration, and does not cache them
+between reports.
+
+A missing schedule or missing language/level row in the applicable schedule stops
+the download with `paymentReportCompensationMissing`. It never uses zero or an
+older schedule to hide missing rates. Empty reports and free-only reports need no
+rates; free registrations still have zero compensation.
 
 ## Localizations
 

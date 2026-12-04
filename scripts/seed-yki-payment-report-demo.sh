@@ -2,9 +2,44 @@
 
 set -euo pipefail
 
-docker exec -i yki-postgres psql -X -U admin -d yki -v ON_ERROR_STOP=1 <<'SQL'
+rates_only=false
+case "${1:-}" in
+  "") ;;
+  --rates-only) rates_only=true ;;
+  *) echo "Usage: $0 [--rates-only]" >&2; exit 1 ;;
+esac
+
+docker exec -i yki-postgres psql -X -U admin -d yki -v ON_ERROR_STOP=1 -v rates_only="$rates_only" <<'SQL'
 BEGIN;
 
+DO $rates$
+DECLARE
+  demo_schedule_id bigint;
+BEGIN
+  IF EXISTS (SELECT 1 FROM organizer_compensation_schedule) THEN
+    RAISE EXCEPTION 'Compensation schedules already exist; fictional demo rates were not added';
+  END IF;
+
+  INSERT INTO organizer_compensation_schedule (effective_from)
+  VALUES (DATE '2026-01-01')
+  RETURNING id INTO demo_schedule_id;
+
+  -- Fictional amounts for local demonstrations only, in euros.
+  INSERT INTO organizer_compensation_rate (
+    schedule_id, language_code, level_code, full_exam, read, listen, write, speak
+  )
+  SELECT demo_schedule_id, language_code, level_code,
+    CASE level_code WHEN 'PERUS' THEN 100 WHEN 'KESKI' THEN 110 ELSE 120 END,
+    25, 25, 40, 50
+  FROM unnest(ARRAY['fin', 'swe', 'eng', 'spa', 'ita', 'fra', 'sme', 'deu', 'rus']) AS language_code
+  CROSS JOIN unnest(ARRAY['PERUS', 'KESKI', 'YLIN']) AS level_code;
+
+  RAISE NOTICE 'Created a fictional compensation schedule with 27 language/level rates';
+END
+$rates$;
+
+\if :rates_only
+\else
 DO $demo$
 DECLARE
   organizer_id bigint;
@@ -96,6 +131,7 @@ BEGIN
   RAISE NOTICE 'Created 5 fictional payment report registrations for exam date %', demo_exam_date;
 END
 $demo$;
+\endif
 
 COMMIT;
 SQL

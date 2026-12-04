@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.NonNull;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -120,7 +121,15 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
       setNullableValue(row.createCell(++ci), data.lastName());
       setNullableValue(row.createCell(++ci), data.firstName());
       setNullableValue(row.createCell(++ci), data.email());
-      row.createCell(++ci).setCellValue(formatRegistrationState(data.registrationState()));
+      row
+        .createCell(++ci)
+        .setCellValue(
+          data
+            .registrationStates()
+            .stream()
+            .map(PaymentReportXlsxView::formatRegistrationState)
+            .collect(Collectors.joining(", "))
+        );
       if (isClerkReport) {
         setNullableValue(row.createCell(++ci), data.paidAt());
       }

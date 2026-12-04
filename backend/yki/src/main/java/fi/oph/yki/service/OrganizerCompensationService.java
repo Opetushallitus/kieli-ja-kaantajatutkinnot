@@ -1,72 +1,95 @@
 package fi.oph.yki.service;
 
+import fi.oph.yki.model.OrganizerCompensationRate;
+import fi.oph.yki.model.OrganizerCompensationSchedule;
 import fi.oph.yki.model.type.ExamSessionType;
 import fi.oph.yki.model.type.PartialExamType;
+import fi.oph.yki.repository.OrganizerCompensationScheduleRepository;
+import fi.oph.yki.repository.PaymentReportProjection;
+import fi.oph.yki.util.exception.APIException;
+import fi.oph.yki.util.exception.APIExceptionType;
 import java.math.BigDecimal;
-import org.springframework.core.env.Environment;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The amount an organizer has the right to invoice for one registration, from configuration.
- * Built like {@link ExamFeeService}: a full exam is compensated by its level and a partial exam
- * by its subtests.
- */
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class OrganizerCompensationService {
 
-  private final BigDecimal perus;
-  private final BigDecimal keski;
-  private final BigDecimal ylin;
-  private final BigDecimal read;
-  private final BigDecimal listen;
-  private final BigDecimal write;
-  private final BigDecimal speak;
+  private final OrganizerCompensationScheduleRepository scheduleRepository;
 
-  // Required rather than defaulted: a missing compensation should stop the application from
-  // starting, not put a made-up amount on a report that organizers are invoiced by.
-  public OrganizerCompensationService(final Environment environment) {
-    perus = environment.getRequiredProperty("app.organizer-compensation.perus", BigDecimal.class);
-    keski = environment.getRequiredProperty("app.organizer-compensation.keski", BigDecimal.class);
-    ylin = environment.getRequiredProperty("app.organizer-compensation.ylin", BigDecimal.class);
-    read = environment.getRequiredProperty("app.organizer-compensation.read", BigDecimal.class);
-    listen = environment.getRequiredProperty("app.organizer-compensation.listen", BigDecimal.class);
-    write = environment.getRequiredProperty("app.organizer-compensation.write", BigDecimal.class);
-    speak = environment.getRequiredProperty("app.organizer-compensation.speak", BigDecimal.class);
+  @Transactional(readOnly = true)
+  public Map<Long, BigDecimal> getCompensations(final Collection<PaymentReportProjection> registrations) {
+    final Map<Long, BigDecimal> compensations = new LinkedHashMap<>();
+    final List<OrganizerCompensationSchedule> schedules = registrations
+        .stream()
+        .anyMatch(row -> !row.getFreeRegistration())
+      ? scheduleRepository.findAllByOrderByEffectiveFromAsc()
+      : List.of();
+
+    for (final PaymentReportProjection registration : registrations) {
+      compensations.put(
+        registration.getRegistrationId(),
+        registration.getFreeRegistration() ? BigDecimal.ZERO : organizerCompensation(registration, schedules)
+      );
+    }
+    return compensations;
   }
 
-  /**
-   * A subtest is compensated the same whatever the session's level. A subtest outside the session
-   * type's pool has no compensation.
-   */
-  public BigDecimal organizerCompensation(
-    final ExamSessionType examSessionType,
-    final String levelCode,
-    final PartialExamType partialExamType
+  private BigDecimal organizerCompensation(
+    final PaymentReportProjection registration,
+    final List<OrganizerCompensationSchedule> schedules
   ) {
+    // The earliest schedule also covers exams before its effective date.
+    final OrganizerCompensationSchedule schedule = schedules
+      .stream()
+      .filter(candidate -> !candidate.getEffectiveFrom().isAfter(registration.getExamDate()))
+      .reduce((first, second) -> second)
+      .orElseGet(() -> schedules.stream().findFirst().orElseThrow(() -> missingCompensation(registration)));
+    final OrganizerCompensationRate rate = schedule
+      .getRates()
+      .stream()
+      .filter(candidate ->
+        candidate.getLanguageCode().equals(registration.getLanguageCode()) &&
+        candidate.getLevelCode().equals(registration.getLevelCode())
+      )
+      .findFirst()
+      .orElseThrow(() -> missingCompensation(registration));
+
+    final ExamSessionType examSessionType = ExamSessionType.valueOf(registration.getExamSessionType());
+    final PartialExamType partialExamType = PartialExamType.valueOf(registration.getPartialExamType());
     return switch (examSessionType) {
-      case FULL -> fullExamCompensation(levelCode);
+      case FULL -> rate.getFullExam();
       case READ_SPEAK -> switch (partialExamType) {
-        case ALL_PARTS -> read.add(speak);
-        case READ -> read;
-        case SPEAK -> speak;
+        case ALL_PARTS -> rate.getRead().add(rate.getSpeak());
+        case READ -> rate.getRead();
+        case SPEAK -> rate.getSpeak();
         default -> throw uncompensated(examSessionType, partialExamType);
       };
       case LISTEN_WRITE -> switch (partialExamType) {
-        case ALL_PARTS -> listen.add(write);
-        case LISTEN -> listen;
-        case WRITE -> write;
+        case ALL_PARTS -> rate.getListen().add(rate.getWrite());
+        case LISTEN -> rate.getListen();
+        case WRITE -> rate.getWrite();
         default -> throw uncompensated(examSessionType, partialExamType);
       };
     };
   }
 
-  private BigDecimal fullExamCompensation(final String levelCode) {
-    return switch (levelCode) {
-      case "PERUS" -> perus;
-      case "KESKI" -> keski;
-      case "YLIN" -> ylin;
-      default -> throw new IllegalArgumentException("Unknown level code: " + levelCode);
-    };
+  private APIException missingCompensation(final PaymentReportProjection registration) {
+    log.error(
+      "Missing organizer compensation for exam date {}, language {} and level {}",
+      registration.getExamDate(),
+      registration.getLanguageCode(),
+      registration.getLevelCode()
+    );
+    return new APIException(APIExceptionType.PAYMENT_REPORT_COMPENSATION_MISSING);
   }
 
   private static IllegalArgumentException uncompensated(

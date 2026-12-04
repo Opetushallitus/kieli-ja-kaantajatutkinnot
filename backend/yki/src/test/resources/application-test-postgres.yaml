@@ -20,12 +20,3 @@ exam-fee:
   keski-listen: 44.50
   keski-write: 70
   keski-speak: 84
-# Made-up values, distinct and one with cents for the same reason as the exam fees above.
-organizer-compensation:
-  perus: 100
-  keski: 110
-  ylin: 120
-  read: 25
-  listen: 26.50
-  write: 40
-  speak: 50

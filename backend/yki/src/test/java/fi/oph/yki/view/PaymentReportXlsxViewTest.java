@@ -34,7 +34,7 @@ class PaymentReportXlsxViewTest {
             .lastName("Henkilö")
             .firstName("Testi")
             .email("test@example.com")
-            .registrationState(RegistrationState.PAID_AND_CANCELLED)
+            .registrationStates(List.of(RegistrationState.COMPLETED, RegistrationState.PAID_AND_CANCELLED))
             .paidAt("2026-03-15 10:30:00")
             .examDate(LocalDate.of(2026, 6, 15))
             .examLanguage("suomi")
@@ -50,7 +50,7 @@ class PaymentReportXlsxViewTest {
             .build(),
           ClerkPaymentReportRowDTO
             .builder()
-            .registrationState(RegistrationState.COMPLETED)
+            .registrationStates(List.of(RegistrationState.COMPLETED))
             .organizerCompensation(BigDecimal.ZERO)
             .build()
         )
@@ -102,7 +102,7 @@ class PaymentReportXlsxViewTest {
           "Henkilö",
           "Testi",
           "test@example.com",
-          "Maksanut ja Peruttu",
+          "Maksanut, Maksanut ja Peruttu",
           "2026-06-15",
           "",
           "suomi",
@@ -138,9 +138,9 @@ class PaymentReportXlsxViewTest {
           ClerkPaymentReportRowDTO
             .builder()
             .organizerCompensation(BigDecimal.ZERO)
-            .registrationState(RegistrationState.COMPLETED)
-            .paidAt("2026-03-15 10:30:00")
-            .reference("YKI-EXAM-1")
+            .registrationStates(List.of(RegistrationState.COMPLETED, RegistrationState.PAID_AND_CANCELLED))
+            .paidAt("2026-03-15 10:30:00, 2026-03-16 11:00:00")
+            .reference("YKI-EXAM-1, YKI-EXAM-2")
             .frSource("KOSKI, Asiakas")
             .frIsForeign(null)
             .frMatriculationExam(true)
@@ -152,7 +152,7 @@ class PaymentReportXlsxViewTest {
           ClerkPaymentReportRowDTO
             .builder()
             .organizerCompensation(new BigDecimal("100"))
-            .registrationState(RegistrationState.PAID_AND_CANCELLED)
+            .registrationStates(List.of(RegistrationState.PAID_AND_CANCELLED))
             .build()
         )
       )
@@ -168,10 +168,10 @@ class PaymentReportXlsxViewTest {
       assertEquals("Tila", cellTexts(sheet.getRow(0)).get(4));
       assertEquals("Maksun aikaleima", cellTexts(sheet.getRow(0)).get(5));
       assertEquals("Maksun yksilöintitunnus", cellTexts(sheet.getRow(0)).get(14));
-      assertEquals("Maksanut", cellTexts(sheet.getRow(1)).get(4));
+      assertEquals("Maksanut, Maksanut ja Peruttu", cellTexts(sheet.getRow(1)).get(4));
       assertEquals("Maksanut ja Peruttu", cellTexts(sheet.getRow(2)).get(4));
-      assertEquals("2026-03-15 10:30:00", cellTexts(sheet.getRow(1)).get(5));
-      assertEquals("YKI-EXAM-1", cellTexts(sheet.getRow(1)).get(14));
+      assertEquals("2026-03-15 10:30:00, 2026-03-16 11:00:00", cellTexts(sheet.getRow(1)).get(5));
+      assertEquals("YKI-EXAM-1, YKI-EXAM-2", cellTexts(sheet.getRow(1)).get(14));
       assertEquals(
         List.of(
           "Maksuttomuuden lähde",

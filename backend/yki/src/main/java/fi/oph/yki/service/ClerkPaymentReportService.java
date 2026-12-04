@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ClerkPaymentReportService {
 
-  private record PersonInExamSession(String personOid, Long examSessionId, RegistrationState registrationState) {}
+  private record PersonInExamSession(String personOid, Long examSessionId) {}
 
   private final RegistrationRepository registrationRepository;
   private final OrganizationService organizationService;
@@ -54,6 +54,9 @@ public class ClerkPaymentReportService {
       organizers,
       examSessionId
     );
+    final Map<Long, BigDecimal> compensations = organizerCompensationService.getCompensations(
+      distinctRegistrations(rows)
+    );
 
     final Map<String, String> organizerNames = organizationService.getOrganizationNames(
       rows.stream().map(PaymentReportProjection::getOrganizerOid).distinct().toList()
@@ -63,12 +66,7 @@ public class ClerkPaymentReportService {
       .stream()
       .collect(
         Collectors.groupingBy(
-          row ->
-            new PersonInExamSession(
-              row.getPersonOid(),
-              row.getExamSessionId(),
-              RegistrationState.valueOf(row.getRegistrationState())
-            ),
+          row -> new PersonInExamSession(row.getPersonOid(), row.getExamSessionId()),
           LinkedHashMap::new,
           Collectors.toList()
         )
@@ -77,7 +75,7 @@ public class ClerkPaymentReportService {
     final List<ClerkPaymentReportRowDTO> reportRows = rowsByPersonInExamSession
       .values()
       .stream()
-      .map(personRows -> toRowDTO(personRows, organizerNames))
+      .map(personRows -> toRowDTO(personRows, organizerNames, compensations))
       .sorted(
         Comparator
           .comparing(ClerkPaymentReportRowDTO::organizer, Comparator.nullsLast(String::compareToIgnoreCase))
@@ -90,13 +88,14 @@ public class ClerkPaymentReportService {
     return ClerkPaymentReportDTO
       .builder()
       .rows(reportRows)
-      .organizerSummaries(toOrganizerSummaries(rows, organizerNames))
+      .organizerSummaries(toOrganizerSummaries(rows, organizerNames, compensations))
       .build();
   }
 
   private ClerkPaymentReportRowDTO toRowDTO(
     final List<PaymentReportProjection> personRows,
-    final Map<String, String> organizerNames
+    final Map<String, String> organizerNames,
+    final Map<Long, BigDecimal> compensations
   ) {
     final PaymentReportProjection row = personRows.get(0);
     final Collection<PaymentReportProjection> registrations = distinctRegistrations(personRows);
@@ -111,7 +110,12 @@ public class ClerkPaymentReportService {
       .lastName(row.getLastName())
       .firstName(row.getFirstName())
       .email(row.getEmail())
-      .registrationState(RegistrationState.valueOf(row.getRegistrationState()))
+      .registrationStates(
+        registrations
+          .stream()
+          .map(registration -> RegistrationState.valueOf(registration.getRegistrationState()))
+          .toList()
+      )
       .paidAt(
         joinValues(personRows.stream().map(PaymentReportProjection::getPaidAt).map(DateUtil::formatOptionalDateTime))
       )
@@ -131,7 +135,7 @@ public class ClerkPaymentReportService {
       .partialExamSpeak(subtests.contains(PartialExamType.SPEAK) ? 1 : 0)
       .partialExamWrite(subtests.contains(PartialExamType.WRITE) ? 1 : 0)
       .reference(joinValues(personRows.stream().map(PaymentReportProjection::getReference)))
-      .organizerCompensation(organizerCompensation(registrations))
+      .organizerCompensation(organizerCompensation(registrations, compensations))
       .frSource(
         joinValues(
           registrations
@@ -156,7 +160,8 @@ public class ClerkPaymentReportService {
 
   private List<ClerkPaymentReportOrganizerSummaryDTO> toOrganizerSummaries(
     final List<PaymentReportProjection> rows,
-    final Map<String, String> organizerNames
+    final Map<String, String> organizerNames,
+    final Map<Long, BigDecimal> compensations
   ) {
     final Map<String, List<PaymentReportProjection>> registrationsByOrganizer = distinctRegistrations(rows)
       .stream()
@@ -170,7 +175,7 @@ public class ClerkPaymentReportService {
           .builder()
           .organizer(organizerNames.getOrDefault(entry.getKey(), entry.getKey()))
           .registrationCount(entry.getValue().size())
-          .organizerCompensation(organizerCompensation(entry.getValue()))
+          .organizerCompensation(organizerCompensation(entry.getValue(), compensations))
           .build()
       )
       .sorted(
@@ -197,18 +202,13 @@ public class ClerkPaymentReportService {
       .values();
   }
 
-  private BigDecimal organizerCompensation(final Collection<PaymentReportProjection> registrations) {
+  private BigDecimal organizerCompensation(
+    final Collection<PaymentReportProjection> registrations,
+    final Map<Long, BigDecimal> compensations
+  ) {
     return registrations
       .stream()
-      .map(registration ->
-        registration.getFreeRegistration()
-          ? BigDecimal.ZERO
-          : organizerCompensationService.organizerCompensation(
-            ExamSessionType.valueOf(registration.getExamSessionType()),
-            registration.getLevelCode(),
-            PartialExamType.valueOf(registration.getPartialExamType())
-          )
-      )
+      .map(registration -> compensations.get(registration.getRegistrationId()))
       .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 

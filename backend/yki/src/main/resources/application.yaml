@@ -73,14 +73,6 @@ app:
     keski-listen: ${exam-fee.keski-listen}
     keski-write: ${exam-fee.keski-write}
     keski-speak: ${exam-fee.keski-speak}
-  organizer-compensation:
-    perus: ${organizer-compensation.perus}
-    keski: ${organizer-compensation.keski}
-    ylin: ${organizer-compensation.ylin}
-    read: ${organizer-compensation.read}
-    listen: ${organizer-compensation.listen}
-    write: ${organizer-compensation.write}
-    speak: ${organizer-compensation.speak}
   koski:
     url: ${koski.url:null}
     user: ${cas.username:null}

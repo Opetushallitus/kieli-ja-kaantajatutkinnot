@@ -13,6 +13,8 @@ import fi.oph.yki.model.ExamSessionLocation;
 import fi.oph.yki.model.ExamSessionStatistics;
 import fi.oph.yki.model.FreeRegistration;
 import fi.oph.yki.model.Organizer;
+import fi.oph.yki.model.OrganizerCompensationRate;
+import fi.oph.yki.model.OrganizerCompensationSchedule;
 import fi.oph.yki.model.Participant;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Quarantine;
@@ -36,6 +38,38 @@ import java.util.List;
 public class Factory {
 
   public static final LocalDateTime DEFAULT_REGISTRATION_CREATED_AT = LocalDateTime.of(2026, 4, 1, 10, 0);
+
+  public static OrganizerCompensationSchedule organizerCompensationSchedule(final LocalDate effectiveFrom) {
+    final OrganizerCompensationSchedule schedule = new OrganizerCompensationSchedule();
+    schedule.setEffectiveFrom(effectiveFrom);
+    return schedule;
+  }
+
+  public static OrganizerCompensationRate organizerCompensationRate(
+    final OrganizerCompensationSchedule schedule,
+    final String languageCode,
+    final String levelCode
+  ) {
+    final OrganizerCompensationRate rate = new OrganizerCompensationRate();
+    rate.setSchedule(schedule);
+    rate.setLanguageCode(languageCode);
+    rate.setLevelCode(levelCode);
+    rate.setFullExam(
+      new BigDecimal(
+        switch (levelCode) {
+          case "PERUS" -> "100";
+          case "KESKI" -> "110";
+          case "YLIN" -> "120";
+          default -> throw new IllegalArgumentException("Unknown test level: " + levelCode);
+        }
+      )
+    );
+    rate.setRead(new BigDecimal("25"));
+    rate.setListen(new BigDecimal("26.50"));
+    rate.setWrite(new BigDecimal("40"));
+    rate.setSpeak(new BigDecimal("50"));
+    return rate;
+  }
 
   public static Person person() {
     final Person person = new Person();

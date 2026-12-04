@@ -680,4 +680,52 @@
             <column name="onr_last_sync_at" type="TIMESTAMP WITH TIME ZONE"/>
         </addColumn>
     </changeSet>
+    <changeSet id="2026-12-04-add-organizer-compensation-schedule" author="sawwy">
+        <createTable tableName="organizer_compensation_schedule">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="effective_from" type="DATE">
+                <constraints nullable="false" unique="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="organizer_compensation_rate">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="schedule_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="organizer_compensation_rate_schedule_fk"
+                             references="organizer_compensation_schedule(id)"/>
+            </column>
+            <column name="language_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="level_code" type="VARCHAR(5)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="full_exam" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="listen" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="write" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="speak" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="organizer_compensation_rate"
+                             columnNames="schedule_id,language_code,level_code"
+                             constraintName="organizer_compensation_rate_schedule_language_level_key"/>
+        <sql>
+            ALTER TABLE organizer_compensation_rate
+            ADD CONSTRAINT organizer_compensation_rate_nonnegative
+            CHECK (full_exam &gt;= 0 AND read &gt;= 0 AND listen &gt;= 0 AND write &gt;= 0 AND speak &gt;= 0);
+        </sql>
+    </changeSet>
 </databaseChangeLog>
