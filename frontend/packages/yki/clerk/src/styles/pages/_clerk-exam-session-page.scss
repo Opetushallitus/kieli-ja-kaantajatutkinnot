@@ -14,8 +14,17 @@
     display: grid;
 
     &__results {
-      padding: 2rem;
+      @include clerk-content-panel;
     }
+  }
+}
+
+.clerk-exam-session-details {
+  &__queue-deadline {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 }
 

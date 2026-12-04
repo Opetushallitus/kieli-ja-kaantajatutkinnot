@@ -1,9 +1,20 @@
-import { ExamLanguage, ExamLevel, RegistrationKind } from 'enums/app';
+import {
+  ExamLanguage,
+  ExamLevel,
+  ExamSessionType,
+  RegistrationKind,
+} from 'enums/app';
 import { ExamSessionsResponse } from 'interfaces/examSessions';
+import { clerkExamSessions } from 'tests/msw/fixtures/clerkExamSession';
 
 export const examSessions: ExamSessionsResponse = {
   exam_sessions: [
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.YLIN,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -56,6 +67,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.YLIN,
       language_code: ExamLanguage.FIN,
       open: false,
@@ -108,6 +124,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Queue,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.YLIN,
       language_code: ExamLanguage.FIN,
       open: false,
@@ -160,6 +181,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Queue,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.PERUS,
       language_code: ExamLanguage.FIN,
       open: false,
@@ -212,6 +238,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.KESKI,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -266,6 +297,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.YLIN,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -318,6 +354,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.YLIN,
       language_code: ExamLanguage.DEU,
       open: true,
@@ -369,6 +410,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Queue,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.PERUS,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -420,6 +466,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.PERUS,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -471,6 +522,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Queue,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.KESKI,
       language_code: ExamLanguage.FIN,
       open: false,
@@ -524,6 +580,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.KESKI,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -577,6 +638,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.KESKI,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -630,6 +696,11 @@ export const examSessions: ExamSessionsResponse = {
       available_registration_kind: RegistrationKind.Admission,
     },
     {
+      type: ExamSessionType.FULL,
+      participants_read_listen: 15,
+      participants_speak_write: 15,
+      max_participants_read_listen: null,
+      max_participants_speak_write: null,
       level_code: ExamLevel.KESKI,
       language_code: ExamLanguage.FIN,
       open: true,
@@ -684,3 +755,20 @@ export const examSessions: ExamSessionsResponse = {
     },
   ],
 };
+
+// Include partial exams in the organizer accordion, using the same dates and
+// capacities as their session details so they can be opened through the UI.
+examSessions.exam_sessions.push(
+  ...clerkExamSessions
+    .filter(({ type }) => type !== ExamSessionType.FULL)
+    .map((session) => ({
+      ...examSessions.exam_sessions[0],
+      id: session.id,
+      session_date: session.date,
+      registration_start_date: session.registrationStartDate,
+      registration_end_date: session.registrationEndDate,
+      participants: session.participants,
+      max_participants: session.maxParticipantsTotal,
+      queue: session.queue,
+    })),
+);
