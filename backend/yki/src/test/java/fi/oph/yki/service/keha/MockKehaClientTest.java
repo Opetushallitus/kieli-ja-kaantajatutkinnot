@@ -19,7 +19,7 @@ public class MockKehaClientTest {
       client.checkEligibility("040470-996M", UUID.randomUUID(), UUID.randomUUID())
     );
     assertThrows(
-      IllegalStateException.class,
+      KehaException.class,
       () -> client.checkEligibility("030370-997N", UUID.randomUUID(), UUID.randomUUID())
     );
   }

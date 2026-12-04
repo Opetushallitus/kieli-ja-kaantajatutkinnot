@@ -36,7 +36,8 @@ public class MockKehaClient implements KehaClient {
     LOG.info("Mock KEHA eligibility check, personUuid: {}, correlationId: {}", personUuid, correlationId);
 
     if (errorSsns.contains(ssn)) {
-      throw new IllegalStateException("Mock KEHA failure, personUuid: " + personUuid);
+      // Same exception as the real client, so the audit log shows "KEHA: mock error".
+      throw new KehaException("mock error", false);
     }
 
     return eligibleSsns.contains(ssn) ? KehaDecision.ELIGIBLE : KehaDecision.NOT_ELIGIBLE;

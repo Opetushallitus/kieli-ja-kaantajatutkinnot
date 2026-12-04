@@ -23,7 +23,9 @@ keha:
   enabled: true
   mock:
     enabled: true
-    eligible-ssns: 010170-999R
+    # Suomi.fi test users: Testitunnistaja is eligible, OP gets an error, Aktia (010170-999R) is not eligible.
+    eligible-ssns: 210281-9988
+    error-ssns: 070770-905D
 v2:
   enabled: true
 dev:
