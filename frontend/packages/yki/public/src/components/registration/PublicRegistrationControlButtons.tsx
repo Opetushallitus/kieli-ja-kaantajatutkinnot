@@ -18,6 +18,7 @@ import {
   PublicRegistrationFormStep,
   PublicRegistrationFormSubmitError,
 } from 'enums/publicRegistration';
+import { useIntegrationAssistance } from 'hooks/useIntegrationAssistance';
 import { usePublicRegistrationErrors } from 'hooks/usePublicRegistrationErrors';
 import {
   cancelRegistration,
@@ -71,8 +72,13 @@ const SubmitButton = () => {
   const getRegistrationErrors = usePublicRegistrationErrors(true);
   const { isPhone } = useWindowProperties();
 
+  const { isPending: isIntegrationAssistancePending } =
+    useIntegrationAssistance();
+  // A pending free registration check is shown as a neutral loading state, so that it doesn't reveal the check.
   const isSubmitInProgress =
-    submitRegistrationStatus === APIResponseStatus.InProgress;
+    submitRegistrationStatus === APIResponseStatus.InProgress ||
+    (activeStep === PublicRegistrationFormStep.Register &&
+      isIntegrationAssistancePending);
   const handleSubmitBtnClick = () => {
     if (activeStep === PublicRegistrationFormStep.Register) {
       dispatch(setShowErrors(true));

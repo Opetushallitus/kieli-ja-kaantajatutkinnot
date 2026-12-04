@@ -11,7 +11,6 @@ import { Trans } from 'react-i18next';
 import { APIResponseStatus, Color } from 'shared/enums';
 import { useWindowProperties } from 'shared/hooks';
 
-import { SuomiFiLink } from 'components/elements/SuomiFiLink';
 import {
   ExamFee,
   IntegrationAssistanceExamFee,
