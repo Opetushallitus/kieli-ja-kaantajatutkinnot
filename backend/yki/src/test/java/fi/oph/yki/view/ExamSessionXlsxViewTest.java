@@ -1,7 +1,8 @@
 package fi.oph.yki.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -38,6 +39,7 @@ class ExamSessionXlsxViewTest {
       final var person = Factory.person();
       person.setOid("1.2.3." + i);
       final var registration = Factory.registration(person);
+      registration.setId(i + 1L);
       registration.setExamSession(session);
       // The excel lists only registrations that have a form
       registration.setForm(new ObjectMapper().createObjectNode());
@@ -58,7 +60,7 @@ class ExamSessionXlsxViewTest {
     final var registrationRepository = mock(RegistrationRepository.class);
     final var onr = mock(OnrService.class);
     when(sessions.getReferenceById(1L)).thenReturn(session);
-    when(registrationRepository.getByExamSessionAndStateInAndFormIsNotNull(eq(session), any()))
+    when(registrationRepository.getByExamSessionAndStateInAndFormIsNotNull(eq(session), anyList()))
       .thenReturn(registrations);
     when(onr.listPersonDetails(personalData.stream().map(PersonalDataDTO::getOidHenkilo).toList()))
       .thenReturn(personalData);
@@ -75,6 +77,7 @@ class ExamSessionXlsxViewTest {
 
     try (final var workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
       final var sheet = workbook.getSheet("Ilmoittautuneet");
+      assertNotNull(sheet, "The export must contain the registered participants sheet");
       final var formatter = new DataFormatter();
       assertEquals("Hetu", sheet.getRow(0).getCell(3).getStringCellValue());
       final var expected = List.of("020502E902X", "", "", "", "");
