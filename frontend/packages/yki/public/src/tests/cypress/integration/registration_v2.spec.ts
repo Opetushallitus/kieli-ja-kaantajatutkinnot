@@ -106,13 +106,13 @@ describe('Registration feature at /v2', () => {
       http.get(APIEndpoints.OpenRegistrations, () =>
         HttpResponse.json({ open_registrations: [] }),
       ),
-      http.get(APIEndpoints.PublicKoskiEducations, () =>
+      http.get(APIEndpoints.PublicKoskiEducationsV2, () =>
         HttpResponse.json({ educations: [], usedFreeRegistrations: 3 }),
       ),
       http.get(APIEndpoints.LoginLinkInfo, () =>
         HttpResponse.json({ expires_at: '2030-01-01T00:00:00Z' }),
       ),
-      http.post(APIEndpoints.PublicFreeRegistrationEducation, () =>
+      http.post(APIEndpoints.PublicFreeRegistrationEducationV2, () =>
         HttpResponse.json({ id: 1337 }, { status: 201 }),
       ),
       http.post(submitPath, async ({ request }) => {
@@ -443,7 +443,7 @@ describe('Registration feature at /v2', () => {
     });
     const education = cy.spy().as('education');
     cy.useMswHandlers(
-      http.get(APIEndpoints.PublicKoskiEducations, () => {
+      http.get(APIEndpoints.PublicKoskiEducationsV2, () => {
         education();
 
         return HttpResponse.json({ educations: [], usedFreeRegistrations: 3 });
@@ -466,7 +466,7 @@ describe('Registration feature at /v2', () => {
     mockDetails();
     const education = cy.spy().as('education');
     cy.useMswHandlers(
-      http.get(APIEndpoints.PublicKoskiEducations, () => {
+      http.get(APIEndpoints.PublicKoskiEducationsV2, () => {
         education();
 
         return HttpResponse.json({
@@ -648,7 +648,7 @@ describe('Registration feature at /v2', () => {
     const freeSubmit = cy.spy().as('freeSubmit');
     const saveEducation = cy.spy().as('saveEducation');
     cy.useMswHandlers(
-      http.get(APIEndpoints.PublicKoskiEducations, () =>
+      http.get(APIEndpoints.PublicKoskiEducationsV2, () =>
         HttpResponse.json({
           educations: [{ educationType: 'ylioppilastutkinto', isActive: true }],
           usedFreeRegistrations: 0,
@@ -664,7 +664,7 @@ describe('Registration feature at /v2', () => {
         });
       }),
       http.post(
-        APIEndpoints.PublicFreeRegistrationEducation.replace(
+        APIEndpoints.PublicFreeRegistrationEducationV2.replace(
           ':registrationId',
           '1338',
         ),
@@ -716,7 +716,7 @@ describe('Registration feature at /v2', () => {
     mockDetails();
     const cancel = cy.spy().as('cancel');
     cy.useMswHandlers(
-      http.delete('/yki/api/registration/1338', () => {
+      http.delete(detailsPath, () => {
         cancel();
 
         return HttpResponse.json({ success: true });

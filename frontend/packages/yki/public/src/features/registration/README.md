@@ -15,7 +15,8 @@ original implementation.
   `PublicRegistrationInitResponse`.
 - Submit: `POST /yki/api/v2/:examSessionId/registration/:registrationId/submit`,
   with the existing form payload and `lang` query parameter.
-- Cancel: the existing registration endpoint.
+- Cancel: `DELETE /yki/v2/api/examSession/:examSessionId/registration/:registrationId`.
+  Only a started registration of the session's identity can be cancelled.
 
 `useRegistrationDetails` loads the registration and exam session together on
 entry to the identification, contact-details and free-registration success

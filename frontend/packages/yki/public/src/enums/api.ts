@@ -34,6 +34,8 @@ export enum APIEndpoints {
   RedirectToPaymentFromUserPortal = '/yki/api/person/registration/:registrationId/payment-redirect?lang=:lang',
   PublicKoskiEducations = '/yki/api/public/education',
   PublicFreeRegistrationEducation = '/yki/api/public/education/:registrationId',
+  PublicKoskiEducationsV2 = '/yki/v2/api/examSession/:examSessionId/registration/education',
+  PublicFreeRegistrationEducationV2 = '/yki/v2/api/examSession/:examSessionId/registration/:registrationId/education',
 }
 
 export enum PaymentStatus {

@@ -14,6 +14,8 @@ import fi.oph.yki.api.dto.PublicRegistrationInitErrorDTO;
 import fi.oph.yki.api.dto.PublicRegistrationInitResponseDTO;
 import fi.oph.yki.api.dto.PublicRegistrationSubmitResponseDTO;
 import fi.oph.yki.api.dto.PublicRegistrationUserDTO;
+import fi.oph.yki.audit.AuditService;
+import fi.oph.yki.audit.YkiOperation;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamSession;
 import fi.oph.yki.model.ExamSessionLocation;
@@ -27,6 +29,7 @@ import fi.oph.yki.model.type.PartialExamType;
 import fi.oph.yki.model.type.RegistrationKind;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.onr.OnrService;
+import fi.oph.yki.repository.ConflictingRegistrationProjection;
 import fi.oph.yki.repository.ExamSessionRepository;
 import fi.oph.yki.repository.IdentityRepository;
 import fi.oph.yki.repository.PersonRepository;
@@ -79,6 +82,7 @@ public class PublicRegistrationService {
   private final RegistrationLoginLinkService registrationLoginLinkService;
   private final RegistrationEmailService registrationEmailService;
   private final OnrService onrService;
+  private final AuditService auditService;
 
   private static final Map<ExamSessionType, Set<PartialExamType>> ALLOWED_PARTIAL_EXAM_TYPES = Map.of(
     ExamSessionType.FULL,
@@ -114,12 +118,16 @@ public class PublicRegistrationService {
       return buildErrorResponse(PublicRegistrationInitErrorDTO.builder().closed(true).build());
     }
 
-    final List<Registration> conflicting = findConflictingRegistrations(identity, examSession, partialExamType);
-    if (!conflicting.isEmpty()) {
-      final Registration other = conflicting.get(0);
+    final Optional<ConflictingRegistrationProjection> conflicting = findConflictingRegistration(
+      identity,
+      examSession,
+      partialExamType
+    );
+    if (conflicting.isPresent()) {
+      final ConflictingRegistrationProjection other = conflicting.get();
       final PublicOtherExamSessionRegistrationDTO otherDTO = PublicOtherExamSessionRegistrationDTO
         .builder()
-        .id(other.getExamSession().getId())
+        .id(other.getExamSessionId())
         .registrationId(other.getId())
         .state(other.getState())
         .build();
@@ -152,6 +160,32 @@ public class PublicRegistrationService {
 
     LOG.info("END: Init exam session {} registration success {}", initDTO.examSessionId(), registration.getId());
     return buildResponse(registration);
+  }
+
+  /**
+   * As in legacy, a user can cancel only their own registration that has not been submitted.
+   */
+  @Transactional
+  public void cancelRegistration(final Identity identity, final long examSessionId, final long registrationId) {
+    final Registration registration = registrationRepository
+      .findById(registrationId)
+      .filter(r -> r.getExamSession().getId() == examSessionId)
+      .orElseThrow(() -> new APIException(APIExceptionType.NOT_FOUND));
+
+    if (registration.getIdentity() == null || registration.getIdentity().getId() != identity.getId()) {
+      throw new APIException(APIExceptionType.REGISTRATION_NOT_OWNED);
+    }
+
+    if (registration.getState() != RegistrationState.STARTED) {
+      throw new APIException(APIExceptionType.REGISTRATION_NOT_STARTED);
+    }
+
+    registration.setState(RegistrationState.CANCELLED);
+    registrationRepository.save(registration);
+    insertChangeEvent(registration, identity, "CANCEL");
+    auditService.logPublicById(YkiOperation.CANCEL_REGISTRATION, Long.toString(registrationId));
+
+    LOG.info("Registration {} cancelled", registrationId);
   }
 
   /**
@@ -271,12 +305,12 @@ public class PublicRegistrationService {
     return admissionCount >= maxParticipants;
   }
 
-  private List<Registration> findConflictingRegistrations(
+  private Optional<ConflictingRegistrationProjection> findConflictingRegistration(
     final Identity identity,
     final ExamSession examSession,
     final PartialExamType partialExamType
   ) {
-    return registrationRepository.findConflictingRegistrations(
+    return registrationRepository.findConflictingRegistration(
       identity.getId(),
       examSession.getExamDate().getId(),
       examSession.getId(),
@@ -388,7 +422,7 @@ public class PublicRegistrationService {
     }
 
     // Step 8: Insert change event
-    insertSubmitChangeEvent(registration, identity);
+    insertChangeEvent(registration, identity, "SUBMIT");
 
     LOG.info("END: Registration id {} submitted successfully", registrationId);
 
@@ -404,9 +438,9 @@ public class PublicRegistrationService {
   /**
    * As in legacy, the author is the person of the identity, and null for an identity without one.
    */
-  private void insertSubmitChangeEvent(final Registration registration, final Identity identity) {
+  private void insertChangeEvent(final Registration registration, final Identity identity, final String event) {
     final RegistrationChangeEvent changeEvent = new RegistrationChangeEvent();
-    changeEvent.setEvent("SUBMIT");
+    changeEvent.setEvent(event);
     changeEvent.setRegistrationId(registration.getId());
     changeEvent.setExamSessionId(registration.getExamSession().getId());
     changeEvent.setRegistrationState(registration.getState());

@@ -8,6 +8,7 @@ import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamSession;
+import fi.oph.yki.model.Identity;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.ExamSessionType;
@@ -109,6 +110,61 @@ class RegistrationRepositoryTest {
     final ExamSession session = persistFullSession(today.minusDays(3), today.plusDays(3), today.plusDays(30));
 
     assertFalse(registrationRepository.findExamSessionIdsWithQueueToLift().contains(session.getId()));
+  }
+
+  @Test
+  public void testFindConflictingRegistrationsReturnsRegistrationOnSameExamDate() {
+    final ExamDate date = Factory.examDate();
+    entityManager.persist(date);
+    final ExamSession session = Factory.examSession(date);
+    entityManager.persist(session);
+    final ExamSession otherSession = Factory.examSession(date);
+    otherSession.setLanguage("swe");
+    entityManager.persist(otherSession);
+    final Identity identity = entityManager.persist(Factory.identity());
+    final Person person = entityManager.persist(Factory.person());
+    final Registration registration = Factory.registration(person);
+    registration.setExamSession(session);
+    registration.setIdentity(identity);
+    registration.setState(RegistrationState.STARTED);
+    entityManager.persist(registration);
+    entityManager.flush();
+    entityManager.clear();
+
+    final ConflictingRegistrationProjection conflicting = registrationRepository
+      .findConflictingRegistration(
+        identity.getId(),
+        date.getId(),
+        otherSession.getId(),
+        PartialExamType.ALL_PARTS.name()
+      )
+      .orElseThrow();
+
+    assertEquals(registration.getId(), conflicting.getId());
+    assertEquals(session.getId(), conflicting.getExamSessionId());
+    assertEquals(RegistrationState.STARTED, conflicting.getState());
+  }
+
+  @Test
+  public void testFindConflictingRegistrationsIgnoresOtherIdentity() {
+    final ExamDate date = Factory.examDate();
+    entityManager.persist(date);
+    final ExamSession session = Factory.examSession(date);
+    entityManager.persist(session);
+    final Identity identity = entityManager.persist(Factory.identity());
+    final Identity otherIdentity = entityManager.persist(Factory.identity());
+    final Person person = entityManager.persist(Factory.person());
+    final Registration registration = Factory.registration(person);
+    registration.setExamSession(session);
+    registration.setIdentity(otherIdentity);
+    entityManager.persist(registration);
+    entityManager.flush();
+
+    assertTrue(
+      registrationRepository
+        .findConflictingRegistration(identity.getId(), date.getId(), session.getId(), PartialExamType.ALL_PARTS.name())
+        .isEmpty()
+    );
   }
 
   /**
