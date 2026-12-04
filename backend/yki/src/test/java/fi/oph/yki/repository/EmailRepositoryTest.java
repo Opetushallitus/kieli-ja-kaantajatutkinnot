@@ -1,12 +1,14 @@
 package fi.oph.yki.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
 import fi.oph.yki.model.Email;
 import fi.oph.yki.model.EmailType;
 import jakarta.annotation.Resource;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -44,7 +46,8 @@ class EmailRepositoryTest {
     assertEquals("Maksu", first.getSubject());
     assertEquals("Testi Henkilö", first.getRecipientName());
     assertEquals("testi.henkilo@invalid", first.getRecipientAddress());
-    assertEquals(newer.getCreatedAt(), first.getCreatedAt());
+    // Postgres rounds to microseconds, and the clock on Linux gives nanoseconds
+    assertTrue(Duration.between(newer.getCreatedAt(), first.getCreatedAt()).abs().toNanos() < 1000);
   }
 
   @Test

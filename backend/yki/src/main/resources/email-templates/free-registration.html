@@ -56,19 +56,19 @@
           <span th:text="#{email.payment_success.organizer_contact.label}"></span>:
         </td>
       </tr>
-      <tr th:if="${contact_info.name}">
+      <tr th:if="${contact_info['name']}">
         <td style="padding-left: 20px;">
-          <span th:text="#{email.payment_success.organizer_contact.name}"></span>: [[${contact_info.name}]]
+          <span th:text="#{email.payment_success.organizer_contact.name}"></span>: [[${contact_info['name']}]]
         </td>
       </tr>
-      <tr th:if="${contact_info.email}">
+      <tr th:if="${contact_info['email']}">
         <td style="padding-left: 20px;">
-          <span th:text="#{email.payment_success.organizer_contact.email}"></span>: [[${contact_info.email}]]
+          <span th:text="#{email.payment_success.organizer_contact.email}"></span>: [[${contact_info['email']}]]
         </td>
       </tr>
-      <tr th:if="${contact_info.phone_number}">
+      <tr th:if="${contact_info['phone_number']}">
         <td style="padding-left: 20px;">
-          <span th:text="#{email.payment_success.organizer_contact.phoneNumber}"></span>: [[${contact_info.phone_number}]]
+          <span th:text="#{email.payment_success.organizer_contact.phoneNumber}"></span>: [[${contact_info['phone_number']}]]
         </td>
       </tr>
     </th:block>
