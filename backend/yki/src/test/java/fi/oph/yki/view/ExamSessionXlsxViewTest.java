@@ -1,12 +1,15 @@
 package fi.oph.yki.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import fi.oph.yki.Factory;
 import fi.oph.yki.audit.AuditService;
+import fi.oph.yki.model.Registration;
 import fi.oph.yki.onr.OnrService;
 import fi.oph.yki.onr.dto.PersonalDataDTO;
 import fi.oph.yki.repository.ExamDateRepository;
@@ -29,16 +32,19 @@ class ExamSessionXlsxViewTest {
   @Test
   void exportedWorkbookKeepsOnrSsnAndFormBirthdateInSeparateColumns() throws Exception {
     final var session = Factory.examSession(Factory.examDate());
+    final var registrations = new ArrayList<Registration>();
     final var personalData = new ArrayList<PersonalDataDTO>();
     for (int i = 0; i < 5; i++) {
       final var person = Factory.person();
       person.setOid("1.2.3." + i);
       final var registration = Factory.registration(person);
       registration.setExamSession(session);
+      // The excel lists only registrations that have a form
+      registration.setForm(new ObjectMapper().createObjectNode());
       if (i == 3) {
         registration.setForm(new ObjectMapper().createObjectNode().put("birthdate", "1980-12-31"));
       }
-      session.getRegistrations().add(registration);
+      registrations.add(registration);
       final var data = new PersonalDataDTO();
       data.setOidHenkilo(person.getOid());
       if (i < 3) {
@@ -49,13 +55,16 @@ class ExamSessionXlsxViewTest {
       personalData.add(data);
     }
     final var sessions = mock(ExamSessionRepository.class);
+    final var registrationRepository = mock(RegistrationRepository.class);
     final var onr = mock(OnrService.class);
     when(sessions.getReferenceById(1L)).thenReturn(session);
+    when(registrationRepository.getByExamSessionAndStateInAndFormIsNotNull(eq(session), any()))
+      .thenReturn(registrations);
     when(onr.listPersonDetails(personalData.stream().map(PersonalDataDTO::getOidHenkilo).toList()))
       .thenReturn(personalData);
     final var service = new ClerkExamSessionService(
       sessions,
-      mock(RegistrationRepository.class),
+      registrationRepository,
       mock(ExamDateRepository.class),
       mock(OrganizerRepository.class),
       mock(AuditService.class),
@@ -65,19 +74,19 @@ class ExamSessionXlsxViewTest {
     service.getExamSessionExcel(1L).render(Map.of(), new MockHttpServletRequest(), response);
 
     try (final var workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
-      final var sheet = workbook.getSheet("Tilaisuuden tiedot");
+      final var sheet = workbook.getSheet("Ilmoittautuneet");
       final var formatter = new DataFormatter();
-      assertEquals("Hetu", sheet.getRow(0).getCell(6).getStringCellValue());
+      assertEquals("Hetu", sheet.getRow(0).getCell(3).getStringCellValue());
       final var expected = List.of("020502E902X", "", "", "", "");
       final var birthdays = List.of("2002-05-02", "2002-05-02", "2002-05-02", "1980-12-31", "");
-      assertEquals("Syntymäaika", sheet.getRow(0).getCell(7).getStringCellValue());
+      assertEquals("Syntymäaika", sheet.getRow(0).getCell(4).getStringCellValue());
       for (int i = 0; i < expected.size(); i++) {
-        assertEquals(expected.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(6)));
-        assertEquals(birthdays.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(7)));
+        assertEquals(expected.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(3)));
+        assertEquals(birthdays.get(i), formatter.formatCellValue(sheet.getRow(i + 1).getCell(4)));
         assertEquals("1.2.3." + i, sheet.getRow(i + 1).getCell(0).getStringCellValue());
       }
       assertEquals(6, sheet.getPhysicalNumberOfRows());
-      assertEquals(21, sheet.getRow(0).getPhysicalNumberOfCells());
+      assertEquals(17, sheet.getRow(0).getPhysicalNumberOfCells());
     }
   }
 }
