@@ -184,7 +184,7 @@ export const ClerkExamSessionRegistrations = ({
       const { state, kind, person } = registration;
 
       return (
-        <div className="rows gapped-xs">
+        <div className="rows">
           <div className="columns gapped-xxs">
             {registrationStateIconMapping[state]}
             <Text>
@@ -227,7 +227,7 @@ export const ClerkExamSessionRegistrations = ({
     sortable: true,
     render: ({ person }) =>
       person && (
-        <div className="rows gapped-xxs">
+        <div className="clerk-exam-session-registrations__person rows">
           <Link
             to={
               route === 'clerk'
@@ -275,7 +275,10 @@ export const ClerkExamSessionRegistrations = ({
     render: ({ id, state }) =>
       (state === RegistrationStates.Completed ||
         state === RegistrationStates.Submitted) && (
-        <div className="rows gapped-xxs" style={{ alignItems: 'flex-start' }}>
+        <div
+          className="exam-session-registration-actions rows"
+          style={{ alignItems: 'flex-start' }}
+        >
           {isClerkAdmin && (
             <IconButton
               color="primary"
@@ -504,7 +507,7 @@ export const ClerkExamSessionRegistrations = ({
         />
       )}
       <ListTable
-        className="clerk-customer-exams-listing__table"
+        className="clerk-exam-session-registrations__table"
         rows={rows}
         sort={sort}
         setSort={setSort}

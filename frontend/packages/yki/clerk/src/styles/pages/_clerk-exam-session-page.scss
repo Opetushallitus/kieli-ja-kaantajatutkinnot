@@ -29,6 +29,23 @@
 }
 
 .clerk-exam-session-registrations {
+  &__table {
+    td,
+    th {
+      vertical-align: top;
+    }
+
+    .exam-session-registration-actions {
+      padding: 0;
+    }
+  }
+
+  &__person {
+    align-items: flex-start;
+    line-height: 24px;
+    margin: 0;
+  }
+
   &__filter-tabs {
     justify-self: left;
     margin-bottom: 2rem;
@@ -48,6 +65,7 @@
   }
 
   &__filter-buttons {
+    align-items: flex-start;
     display: flex;
     flex-wrap: wrap;
     gap: 1rem;
