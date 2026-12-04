@@ -126,6 +126,22 @@ describe('ClerkCustomerDetailsPage', () => {
     );
   });
 
+  it('opens the same popover from the OID of a person who is not individualised', () => {
+    const oid = '1.2.246.562.24.82364099324';
+    cy.openClerkCustomerDetailsPage(oid);
+    onClerkCustomerDetailsPage.isVisible(oid);
+
+    cy.findByRole('button', { name: oid }).click();
+    cy.findByRole('heading', { name: 'Oppijaa ei ole yksilöity' }).should(
+      'be.visible',
+    );
+    cy.findByRole('link', { name: 'oppijanumerorekisterissä' }).should(
+      'have.attr',
+      'href',
+      `https://virkailija.untuvaopintopolku.fi/henkilo-ui/oppija/${oid}?permissionCheckService=YKI`,
+    );
+  });
+
   it('shows no red icon for an individualised person or a person without registrations', () => {
     const individualisedOid = '1.2.246.562.24.82364099322';
     cy.openClerkCustomerDetailsPage(individualisedOid);
@@ -133,6 +149,7 @@ describe('ClerkCustomerDetailsPage', () => {
     cy.findByRole('button', { name: 'Oppijaa ei ole yksilöity' }).should(
       'not.exist',
     );
+    cy.findByRole('button', { name: individualisedOid }).should('not.exist');
 
     const noRegistrationsOid = '1.2.246.562.24.82364099323';
     cy.openClerkCustomerDetailsPage(noRegistrationsOid);
@@ -140,6 +157,7 @@ describe('ClerkCustomerDetailsPage', () => {
     cy.findByRole('button', { name: 'Oppijaa ei ole yksilöity' }).should(
       'not.exist',
     );
+    cy.findByRole('button', { name: noRegistrationsOid }).should('not.exist');
   });
 
   it('shows user details correctly, when user has no contact information', () => {
