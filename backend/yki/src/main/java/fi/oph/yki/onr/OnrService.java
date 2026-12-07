@@ -176,6 +176,40 @@ public class OnrService {
     return Optional.ofNullable(lastMismatch.getOidHenkilo());
   }
 
+  /**
+   * Port of get-or-create-person-from-cas-attributes in yki src/yki/boundary/onr.clj, for a Suomi.fi
+   * login whose CAS attributes have no person OID.
+   */
+  public Optional<String> findOrCreatePersonByIdentityNumber(
+    final String firstNames,
+    final String lastName,
+    final String identityNumber
+  ) throws ExecutionException, InterruptedException, JsonProcessingException {
+    final FindOrCreatePersonRequestDTO body = FindOrCreatePersonRequestDTO
+      .builder()
+      .identityNumber(identityNumber.toUpperCase())
+      .firstNames(firstNames)
+      .nickname(firstNames.split(" ")[0])
+      .lastName(lastName)
+      .build();
+    final Request request = defaultRequestBuilder()
+      .setUrl(onrServiceUrl + "/s2s/findOrCreateHenkiloPerustieto")
+      .setMethod(Methods.POST)
+      .setBody(OBJECT_MAPPER.writeValueAsString(body))
+      .build();
+
+    final Response response = casOnrClient.executeBlocking(request);
+    final int status = response.getStatusCode();
+
+    if (status == HttpStatus.OK.value() || status == HttpStatus.CREATED.value()) {
+      final PersonalDataDTO person = OBJECT_MAPPER.readValue(response.getResponseBody(), new TypeReference<>() {});
+      return Optional.ofNullable(person.getOidHenkilo());
+    }
+
+    LOG.error("ONR findOrCreateHenkiloPerustieto by hetu returned status {}", status);
+    return Optional.empty();
+  }
+
   private static FindOrCreatePersonRequestDTO findOrCreatePersonBody(
     final PublicRegistrationFormDTO form,
     final boolean hasSsn,

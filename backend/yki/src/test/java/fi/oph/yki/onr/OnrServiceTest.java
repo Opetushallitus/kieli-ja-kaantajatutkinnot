@@ -167,6 +167,39 @@ public class OnrServiceTest {
   }
 
   @Test
+  public void testFindOrCreatePersonByIdentityNumberSendsHetuAndNames() throws Exception {
+    final List<JsonNode> requests = mockOnr(response(HttpStatus.CREATED, "{\"oidHenkilo\": \"1.1.1\"}"));
+
+    final Optional<String> oid = onrService.findOrCreatePersonByIdentityNumber("Testi Matti", "Henkilö", "010190-123a");
+
+    assertEquals(Optional.of("1.1.1"), oid);
+    assertEquals(1, requests.size());
+    final JsonNode body = requests.get(0);
+    assertEquals("010190-123A", body.get("hetu").asText());
+    assertEquals("Testi Matti", body.get("etunimet").asText());
+    assertEquals("Testi", body.get("kutsumanimi").asText());
+    assertEquals("Henkilö", body.get("sukunimi").asText());
+    assertFalse(body.has("identifications"));
+  }
+
+  @Test
+  public void testFindOrCreatePersonByIdentityNumberReturnsFoundPerson() throws Exception {
+    mockOnr(response(HttpStatus.OK, "{\"oidHenkilo\": \"1.1.2\"}"));
+
+    assertEquals(
+      Optional.of("1.1.2"),
+      onrService.findOrCreatePersonByIdentityNumber("Testi", "Henkilö", "010190-123A")
+    );
+  }
+
+  @Test
+  public void testFindOrCreatePersonByIdentityNumberReturnsEmptyOnErrorStatus() throws Exception {
+    mockOnr(response(HttpStatus.INTERNAL_SERVER_ERROR, ""));
+
+    assertEquals(Optional.empty(), onrService.findOrCreatePersonByIdentityNumber("Testi", "Henkilö", "010190-123A"));
+  }
+
+  @Test
   public void testRequestDoesNotCarryEarlierRequestBody() throws Exception {
     final Iterator<Response> responses = List
       .of(

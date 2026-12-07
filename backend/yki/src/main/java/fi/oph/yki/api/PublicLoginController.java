@@ -9,6 +9,7 @@ import fi.oph.yki.model.RegistrationLoginLink;
 import fi.oph.yki.model.type.AppLocale;
 import fi.oph.yki.model.type.IdentityAuthMethod;
 import fi.oph.yki.model.type.RegistrationKind;
+import fi.oph.yki.onr.OnrService;
 import fi.oph.yki.service.PaymentService;
 import fi.oph.yki.service.PersonService;
 import fi.oph.yki.service.PublicAuthService;
@@ -32,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.cas.authentication.CasAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -61,6 +63,9 @@ public class PublicLoginController {
 
   @Resource
   private RegistrationLoginLinkService registrationLoginLinkService;
+
+  @Resource
+  private OnrService onrService;
 
   @Resource
   private Environment environment;
@@ -107,19 +112,16 @@ public class PublicLoginController {
 
     if (authentication instanceof final CasAuthenticationToken casToken) {
       final PersonDTO initialPersonDTO = toPersonDTO(casToken.getAssertion().getPrincipal().getAttributes());
-      final PersonDTO personDTO;
+      final Optional<String> personOid = StringUtils.hasText(initialPersonDTO.personOid())
+        ? Optional.of(initialPersonDTO.personOid())
+        : findOrCreateOnrPerson(initialPersonDTO, registrationId);
 
-      if (initialPersonDTO.personOid() != null && !initialPersonDTO.personOid().isEmpty()) {
-        personDTO = initialPersonDTO;
-      } else {
-        // TODO: create person to ONR and get OID
-        personDTO = initialPersonDTO.withPersonOid("1.2.3.4.5.6");
+      if (personOid.isPresent()) {
+        final Identity identity = publicIdentityService.getIdentityFromSession(session);
+        final Person person = personService.createOrUpdatePerson(initialPersonDTO.withPersonOid(personOid.get()));
+        publicRegistrationService.updateRegistrationPerson(registrationId, identity, person);
+        publicIdentityService.updatePerson(identity, person);
       }
-
-      final Identity identity = publicIdentityService.getIdentityFromSession(session);
-      final Person person = personService.createOrUpdatePerson(personDTO);
-      publicRegistrationService.updateRegistrationPerson(registrationId, identity, person);
-      publicIdentityService.updatePerson(identity, person);
     }
 
     session.removeAttribute(Constants.CAS_OPPIJA_LOGIN_REDIRECT_URL);
@@ -189,6 +191,39 @@ public class PublicLoginController {
     }
 
     httpResponse.sendRedirect(redirectUrl);
+  }
+
+  /**
+   * Without an OID, the registration stays without a person, and the user can identify again.
+   */
+  private Optional<String> findOrCreateOnrPerson(final PersonDTO personDTO, final long registrationId) {
+    if (
+      !StringUtils.hasText(personDTO.personIdentifier()) ||
+      !StringUtils.hasText(personDTO.firstName()) ||
+      !StringUtils.hasText(personDTO.lastName())
+    ) {
+      LOG.error("Suomi.fi login for registration {} is missing hetu or name", registrationId);
+      return Optional.empty();
+    }
+
+    try {
+      final Optional<String> personOid = onrService.findOrCreatePersonByIdentityNumber(
+        personDTO.firstName(),
+        personDTO.lastName(),
+        personDTO.personIdentifier()
+      );
+      if (personOid.isEmpty()) {
+        LOG.error("No ONR person found or created for registration {}", registrationId);
+      }
+      return personOid;
+    } catch (final InterruptedException e) {
+      Thread.currentThread().interrupt();
+      LOG.error("Finding or creating ONR person for registration {} was interrupted", registrationId, e);
+      return Optional.empty();
+    } catch (final Exception e) {
+      LOG.error("Unable to find or create ONR person for registration {}", registrationId, e);
+      return Optional.empty();
+    }
   }
 
   private static PersonDTO toPersonDTO(final Map<String, Object> casAttributes) {
