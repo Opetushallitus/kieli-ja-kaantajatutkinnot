@@ -135,6 +135,23 @@ the download with `paymentReportCompensationMissing`. It never uses zero or an
 older schedule to hide missing rates. Empty reports and free-only reports need no
 rates; free registrations still have zero compensation.
 
+### Deploying payment reports
+
+The table migration alone is not enough to enable paid-registration reports in dev
+or production. Before release, confirm the compensation amounts and effective date
+and include the complete rate data in a new Liquibase changeSet. Otherwise both the
+updated clerk report and the new organiser report fail for any selection containing
+a non-free registration. Never use the fictional demo seed to fill this gap outside
+a local development database.
+
+The schema change only adds tables, so the previous application version can run
+with the new schema if an application rollback is needed. Deploy the backend before
+the frontend (or together): the new frontend sends organizer filters and calls a new
+organiser endpoint, neither of which the old backend supports. After deployment,
+check a paid report against the confirmed rates and check an organiser export for
+the intended session. The report now filters by exam date rather than payment date,
+so its totals are not directly comparable to the old payment-period report.
+
 ## Localizations
 
 ### Frontend localizations
