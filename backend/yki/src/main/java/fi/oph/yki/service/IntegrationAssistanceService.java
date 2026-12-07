@@ -10,14 +10,17 @@ import fi.oph.yki.model.FreeRegistration;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.FreeRegistrationSource;
+import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.onr.OnrService;
 import fi.oph.yki.repository.FreeRegistrationRepository;
 import fi.oph.yki.repository.PersonRepository;
+import fi.oph.yki.repository.RegistrationRepository;
 import fi.oph.yki.service.keha.KehaClient;
 import fi.oph.yki.service.keha.KehaDecision;
 import fi.oph.yki.service.keha.KehaException;
 import fi.oph.yki.util.exception.APIException;
 import fi.oph.yki.util.exception.APIExceptionType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -33,9 +36,16 @@ public class IntegrationAssistanceService {
 
   private static final Logger LOG = LoggerFactory.getLogger(IntegrationAssistanceService.class);
 
+  private static final List<RegistrationState> LIVE_REGISTRATION_STATES = List.of(
+    RegistrationState.STARTED,
+    RegistrationState.SUBMITTED,
+    RegistrationState.COMPLETED
+  );
+
   private final FreeRegistrationService freeRegistrationService;
   private final FreeRegistrationRepository freeRegistrationRepository;
   private final PersonRepository personRepository;
+  private final RegistrationRepository registrationRepository;
   private final OnrService onrService;
   private final KehaClient kehaClient;
   private final AuditService auditService;
@@ -47,11 +57,22 @@ public class IntegrationAssistanceService {
     return PublicIntegrationAssistanceDecisionDTO.builder().decision(decision).build();
   }
 
-  private static PublicIntegrationAssistanceDecisionDTO free(final FreeRegistration freeRegistration) {
+  private PublicIntegrationAssistanceDecisionDTO free(
+    final Registration registration,
+    final FreeRegistration freeRegistration
+  ) {
     return PublicIntegrationAssistanceDecisionDTO
       .builder()
       .decision(IntegrationAssistanceDecision.FREE)
       .freeRegistrationId(freeRegistration.getId())
+      .otherPartialExamRegistered(
+        registrationRepository.existsByPersonOidAndExamSessionIdAndIdNotAndStateIn(
+          registration.getPerson().getOid(),
+          registration.getExamSession().getId(),
+          registration.getId(),
+          LIVE_REGISTRATION_STATES
+        )
+      )
       .build();
   }
 
@@ -116,7 +137,7 @@ public class IntegrationAssistanceService {
     final Optional<FreeRegistration> existing = freeRegistrationRepository.findByRegistration(registration);
     if (existing.isPresent()) {
       if (existing.get().getSource() == FreeRegistrationSource.OTHER) {
-        return free(existing.get());
+        return free(registration, existing.get());
       }
       LOG.warn(
         "Registration {} already has a free registration from source {}",
@@ -124,6 +145,11 @@ public class IntegrationAssistanceService {
         existing.get().getSource()
       );
       throw new APIException(APIExceptionType.FREE_REGISTRATION_NOT_ALLOWED);
+    }
+
+    // The check made for the other partial exam stands, so KEHA is not asked again.
+    if (freeRegistrationService.isOtherPartialExamIntegrationAssistanceFree(registration)) {
+      return free(registration, freeRegistrationService.createIntegrationAssistanceFreeRegistration(registration));
     }
 
     if (!freeRegistrationService.hasIntegrationAssistanceUseLeft(registration)) {
@@ -134,7 +160,10 @@ public class IntegrationAssistanceService {
     auditService.logCreate(YkiOperation.CHECK_INTEGRATION_ASSISTANCE, registration.getId(), check);
 
     return switch (check.result()) {
-      case ELIGIBLE -> free(freeRegistrationService.createIntegrationAssistanceFreeRegistration(registration));
+      case ELIGIBLE -> free(
+        registration,
+        freeRegistrationService.createIntegrationAssistanceFreeRegistration(registration)
+      );
       case NOT_ELIGIBLE -> decision(IntegrationAssistanceDecision.NOT_ELIGIBLE);
       case ERROR -> decision(IntegrationAssistanceDecision.UNAVAILABLE);
     };

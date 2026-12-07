@@ -1,6 +1,7 @@
 package fi.oph.yki.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -38,6 +39,7 @@ import fi.oph.yki.onr.OnrService;
 import fi.oph.yki.onr.dto.PersonalDataDTO;
 import fi.oph.yki.repository.FreeRegistrationRepository;
 import fi.oph.yki.repository.PersonRepository;
+import fi.oph.yki.repository.RegistrationRepository;
 import fi.oph.yki.service.keha.KehaClient;
 import fi.oph.yki.service.keha.KehaDecision;
 import fi.oph.yki.service.keha.KehaException;
@@ -72,6 +74,9 @@ public class IntegrationAssistanceServiceTest {
   @Resource
   private PersonRepository personRepository;
 
+  @Resource
+  private RegistrationRepository registrationRepository;
+
   @MockitoBean
   private AuditService auditService;
 
@@ -94,6 +99,7 @@ public class IntegrationAssistanceServiceTest {
         new FreeRegistrationService(freeRegistrationRepository, auditService),
         freeRegistrationRepository,
         personRepository,
+        registrationRepository,
         onrService,
         kehaClient,
         auditService
@@ -122,6 +128,7 @@ public class IntegrationAssistanceServiceTest {
     final PublicIntegrationAssistanceDecisionDTO result = integrationAssistanceService.decide(registration);
 
     assertEquals(IntegrationAssistanceDecision.FREE, result.decision());
+    assertFalse(result.otherPartialExamRegistered());
     final FreeRegistration freeRegistration = freeRegistrationRepository.findByRegistration(registration).orElseThrow();
     assertEquals(freeRegistration.getId(), result.freeRegistrationId());
     assertEquals(FreeRegistrationSource.OTHER, freeRegistration.getSource());
@@ -332,19 +339,74 @@ public class IntegrationAssistanceServiceTest {
   }
 
   @Test
-  public void testOtherPartialExamInSameExamSessionDoesNotConsumeUse() {
+  public void testSecondPartialExamIsFreeWithoutNewCheck() {
+    assertSecondPartialExamIsFreeWithoutNewCheck(RegistrationState.COMPLETED);
+  }
+
+  @Test
+  public void testSecondPartialExamIsFreeWithoutNewCheckWhenFirstIsStarted() {
+    assertSecondPartialExamIsFreeWithoutNewCheck(RegistrationState.STARTED);
+  }
+
+  @Test
+  public void testPaidOtherPartialExamIsRegisteredButChecked() {
     final ExamSession examSession = persistExamSession("KESKI", "fin");
-    final Registration readRegistration = persistRegistration(examSession, RegistrationState.COMPLETED);
-    readRegistration.setPartialExamType(PartialExamType.READ);
-    persistIntegrationAssistanceFreeRegistration(readRegistration);
-    final Registration speakRegistration = persistRegistration(examSession, RegistrationState.STARTED);
-    speakRegistration.setPartialExamType(PartialExamType.SPEAK);
+    persistPartialExamRegistration(examSession, RegistrationState.SUBMITTED, PartialExamType.READ);
+    final Registration speakRegistration = persistPartialExamRegistration(
+      examSession,
+      RegistrationState.STARTED,
+      PartialExamType.SPEAK
+    );
     when(kehaClient.checkEligibility(eq(SSN), any(UUID.class), any(UUID.class))).thenReturn(KehaDecision.ELIGIBLE);
 
     final PublicIntegrationAssistanceDecisionDTO result = integrationAssistanceService.decide(speakRegistration);
 
     assertEquals(IntegrationAssistanceDecision.FREE, result.decision());
-    assertNotNull(result.freeRegistrationId());
+    assertTrue(result.otherPartialExamRegistered());
+    verify(kehaClient).checkEligibility(eq(SSN), any(UUID.class), any(UUID.class));
+  }
+
+  @Test
+  public void testCancelledOtherPartialExamIsNotRegistered() {
+    final ExamSession examSession = persistExamSession("KESKI", "fin");
+    final Registration readRegistration = persistPartialExamRegistration(
+      examSession,
+      RegistrationState.PAID_AND_CANCELLED,
+      PartialExamType.READ
+    );
+    persistIntegrationAssistanceFreeRegistration(readRegistration);
+    final Registration speakRegistration = persistPartialExamRegistration(
+      examSession,
+      RegistrationState.STARTED,
+      PartialExamType.SPEAK
+    );
+    when(kehaClient.checkEligibility(eq(SSN), any(UUID.class), any(UUID.class))).thenReturn(KehaDecision.ELIGIBLE);
+
+    final PublicIntegrationAssistanceDecisionDTO result = integrationAssistanceService.decide(speakRegistration);
+
+    assertEquals(IntegrationAssistanceDecision.FREE, result.decision());
+    assertFalse(result.otherPartialExamRegistered());
+    verify(kehaClient).checkEligibility(eq(SSN), any(UUID.class), any(UUID.class));
+  }
+
+  @Test
+  public void testRepeatedCallForSecondPartialExamReturnsOtherPartialExamRegistered() {
+    final ExamSession examSession = persistExamSession("KESKI", "fin");
+    persistIntegrationAssistanceFreeRegistration(
+      persistPartialExamRegistration(examSession, RegistrationState.COMPLETED, PartialExamType.READ)
+    );
+    final Registration speakRegistration = persistPartialExamRegistration(
+      examSession,
+      RegistrationState.STARTED,
+      PartialExamType.SPEAK
+    );
+    persistIntegrationAssistanceFreeRegistration(speakRegistration);
+
+    final PublicIntegrationAssistanceDecisionDTO result = integrationAssistanceService.decide(speakRegistration);
+
+    assertEquals(IntegrationAssistanceDecision.FREE, result.decision());
+    assertTrue(result.otherPartialExamRegistered());
+    verifyNoInteractions(kehaClient, auditService);
   }
 
   @Test
@@ -411,6 +473,31 @@ public class IntegrationAssistanceServiceTest {
     verifyNoInteractions(kehaClient);
   }
 
+  private void assertSecondPartialExamIsFreeWithoutNewCheck(final RegistrationState firstState) {
+    final ExamSession examSession = persistExamSession("KESKI", "fin");
+    persistIntegrationAssistanceFreeRegistration(
+      persistPartialExamRegistration(examSession, firstState, PartialExamType.READ)
+    );
+    final Registration speakRegistration = persistPartialExamRegistration(
+      examSession,
+      RegistrationState.STARTED,
+      PartialExamType.SPEAK
+    );
+
+    final PublicIntegrationAssistanceDecisionDTO result = integrationAssistanceService.decide(speakRegistration);
+
+    assertEquals(IntegrationAssistanceDecision.FREE, result.decision());
+    assertTrue(result.otherPartialExamRegistered());
+    final FreeRegistration freeRegistration = freeRegistrationRepository
+      .findByRegistration(speakRegistration)
+      .orElseThrow();
+    assertEquals(freeRegistration.getId(), result.freeRegistrationId());
+    assertEquals(FreeRegistrationSource.OTHER, freeRegistration.getSource());
+    verify(auditService).logCreate(eq(YkiOperation.CREATE_FREE_REGISTRATION), eq(freeRegistration.getId()), any());
+    verify(auditService, never()).logCreate(eq(YkiOperation.CHECK_INTEGRATION_ASSISTANCE), anyLong(), any());
+    verifyNoInteractions(onrService, kehaClient);
+  }
+
   private void assertOtherExamSessionDoesNotCount(final RegistrationState state, final FreeRegistrationSource source) {
     final Registration other = persistRegistration(persistExamSession("KESKI", "swe"), state);
     final FreeRegistration otherFreeRegistration = Factory.freeRegistration(other);
@@ -458,6 +545,20 @@ public class IntegrationAssistanceServiceTest {
     final Registration registration = Factory.registration(person);
     registration.setExamSession(examSession);
     registration.setState(state);
+    entityManager.persist(registration);
+
+    return registration;
+  }
+
+  private Registration persistPartialExamRegistration(
+    final ExamSession examSession,
+    final RegistrationState state,
+    final PartialExamType partialExamType
+  ) {
+    final Registration registration = Factory.registration(person);
+    registration.setExamSession(examSession);
+    registration.setState(state);
+    registration.setPartialExamType(partialExamType);
     entityManager.persist(registration);
 
     return registration;

@@ -61,6 +61,20 @@ public class FreeRegistrationService {
     return usedExamSessions < INTEGRATION_ASSISTANCE_EXAM_SESSION_LIMIT;
   }
 
+  // The other partial exam of the same exam session is free when this one is, so its check is reused.
+  @Transactional(readOnly = true)
+  public boolean isOtherPartialExamIntegrationAssistanceFree(final Registration registration) {
+    return (
+      freeRegistrationRepository.countFreeRegistrationsInExamSession(
+        registration.getPerson().getOid(),
+        FreeRegistrationSource.OTHER,
+        registration.getExamSession().getId(),
+        registration.getId()
+      ) >
+      0
+    );
+  }
+
   @Transactional
   public FreeRegistration createIntegrationAssistanceFreeRegistration(final Registration registration) {
     final FreeRegistration freeRegistration = new FreeRegistration();

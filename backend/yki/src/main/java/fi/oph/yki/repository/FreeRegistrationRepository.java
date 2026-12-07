@@ -42,4 +42,22 @@ public interface FreeRegistrationRepository extends JpaRepository<FreeRegistrati
     @Param("source") FreeRegistrationSource source,
     @Param("excludedExamSessionId") long excludedExamSessionId
   );
+
+  @Query(
+    "SELECT count(f)" +
+    " FROM FreeRegistration f" +
+    " JOIN f.registration r" +
+    " WHERE r.person.oid = :personOid" +
+    " AND f.source = :source" +
+    " AND r.examSession.id = :examSessionId" +
+    " AND r.id <> :excludedRegistrationId" +
+    " AND (r.state IN ('STARTED', 'COMPLETED') OR" +
+    "       (r.state = 'SUBMITTED' AND r.kind = 'QUEUE'))"
+  )
+  long countFreeRegistrationsInExamSession(
+    @Param("personOid") String personOid,
+    @Param("source") FreeRegistrationSource source,
+    @Param("examSessionId") long examSessionId,
+    @Param("excludedRegistrationId") long excludedRegistrationId
+  );
 }
