@@ -4,6 +4,8 @@ import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportOrganizerSummaryDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRequestDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
+import fi.oph.yki.audit.AuditService;
+import fi.oph.yki.audit.YkiOperation;
 import fi.oph.yki.model.type.ExamSessionType;
 import fi.oph.yki.model.type.PartialExamType;
 import fi.oph.yki.model.type.RegistrationState;
@@ -11,6 +13,7 @@ import fi.oph.yki.repository.PaymentReportProjection;
 import fi.oph.yki.repository.RegistrationRepository;
 import fi.oph.yki.util.CodeNameMapper;
 import fi.oph.yki.util.DateUtil;
+import fi.vm.sade.auditlog.Target;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.Comparator;
@@ -36,9 +39,17 @@ public class ClerkPaymentReportService {
   private final RegistrationRepository registrationRepository;
   private final OrganizationService organizationService;
   private final OrganizerCompensationService organizerCompensationService;
+  private final AuditService auditService;
 
   @Transactional(readOnly = true)
   public ClerkPaymentReportDTO getPaymentReport(final ClerkPaymentReportRequestDTO request) {
+    final var target = new Target.Builder()
+      .setField("from", request.from().toString())
+      .setField("to", request.to().toString());
+    if (request.organizers() != null && !request.organizers().isEmpty()) {
+      target.setField("organizers", String.join(",", request.organizers()));
+    }
+    auditService.logClerkWithTarget(YkiOperation.DOWNLOAD_PAYMENT_REPORT, target.build());
     return getPaymentReport(request, null);
   }
 

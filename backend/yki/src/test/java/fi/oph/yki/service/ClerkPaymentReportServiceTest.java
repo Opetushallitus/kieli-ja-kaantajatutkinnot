@@ -2,7 +2,10 @@ package fi.oph.yki.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import fi.oph.yki.Factory;
@@ -11,6 +14,8 @@ import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportOrganizerSummaryDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRequestDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
+import fi.oph.yki.audit.AuditService;
+import fi.oph.yki.audit.YkiOperation;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamPayment;
 import fi.oph.yki.model.ExamSession;
@@ -66,6 +71,9 @@ public class ClerkPaymentReportServiceTest {
   @MockitoBean
   private OrganizationService organizationService;
 
+  @MockitoBean
+  private AuditService auditService;
+
   private ClerkPaymentReportService clerkPaymentReportService;
 
   private int paymentCounter = 0;
@@ -76,7 +84,8 @@ public class ClerkPaymentReportServiceTest {
       new ClerkPaymentReportService(
         registrationRepository,
         organizationService,
-        new OrganizerCompensationService(scheduleRepository)
+        new OrganizerCompensationService(scheduleRepository),
+        auditService
       );
     final var schedule = testEntityManager.persist(Factory.organizerCompensationSchedule(LocalDate.of(2026, 1, 1)));
     for (final String level : List.of("PERUS", "KESKI", "YLIN")) {
@@ -138,6 +147,8 @@ public class ClerkPaymentReportServiceTest {
     persistPayment(registration, "YKI-EXAM-1", LocalDateTime.of(2026, 3, 15, 10, 30, 0));
 
     final ClerkPaymentReportDTO report = getPaymentReport();
+
+    verify(auditService).logClerkWithTarget(eq(YkiOperation.DOWNLOAD_PAYMENT_REPORT), any());
 
     assertEquals(1, report.rows().size());
     final ClerkPaymentReportRowDTO row = report.rows().get(0);
