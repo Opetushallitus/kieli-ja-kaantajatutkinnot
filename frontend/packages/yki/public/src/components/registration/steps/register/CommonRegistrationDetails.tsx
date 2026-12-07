@@ -10,13 +10,15 @@ import { ChangeEvent, useEffect } from 'react';
 import { Trans } from 'react-i18next';
 import { APIResponseStatus, Color } from 'shared/enums';
 import { useWindowProperties } from 'shared/hooks';
+import { DateUtils } from 'shared/utils';
 
-import {
-  ExamFee,
-  IntegrationAssistanceExamFee,
-} from 'components/registration/steps/register/ExamFee';
+import { ExamFee } from 'components/registration/steps/register/ExamFee';
 import { H2, H3, Label, Text } from 'components/Text';
-import { useCommonTranslation, usePublicTranslation } from 'configs/i18n';
+import {
+  getCurrentLang,
+  useCommonTranslation,
+  usePublicTranslation,
+} from 'configs/i18n';
 import { useAppDispatch, useAppSelector } from 'configs/redux';
 import {
   CertificateLanguage,
@@ -24,6 +26,7 @@ import {
   ExamLevel,
   InstructionLanguage,
 } from 'enums/app';
+import { useIntegrationAssistance } from 'hooks/useIntegrationAssistance';
 import { usePublicRegistrationErrors } from 'hooks/usePublicRegistrationErrors';
 import { ExamSession } from 'interfaces/examSessions';
 import {
@@ -46,6 +49,44 @@ const ErrorLabelStyles = {
   '&.Mui-error .MuiFormControlLabel-label': {
     color: 'error.main',
   },
+};
+
+const FreeOtherPartialExamTerms = ({
+  examSession,
+}: {
+  examSession: ExamSession;
+}) => {
+  const { t } = usePublicTranslation({
+    keyPrefix: 'yki.component.registration.registrationDetails',
+  });
+  const { isFirstPartialExam, otherPartialExamType } =
+    useIntegrationAssistance();
+
+  if (!isFirstPartialExam) {
+    return null;
+  }
+
+  return (
+    <>
+      <li>
+        {t('termsAndConditions.itemFreeOtherPartialExam', {
+          date: DateUtils.formatOptionalDate(examSession.session_date, 'l'),
+          languageAndLevel: ExamSessionUtils.languageAndLevelText(examSession),
+          partialExam: ExamSessionUtils.getPartialExamTypeText(
+            examSession.type,
+            otherPartialExamType,
+          )?.toLocaleLowerCase(),
+          organizer: ExamSessionUtils.getLocationInfo(
+            examSession,
+            getCurrentLang(),
+          ).name,
+          // React escapes the text, so an organizer name such as "A & B" is shown as it is.
+          interpolation: { escapeValue: false },
+        })}
+      </li>
+      <li>{t('termsAndConditions.itemFreeNoOtherPartialExams')}</li>
+    </>
+  );
 };
 
 export const CommonRegistrationDetails = () => {
@@ -236,7 +277,6 @@ export const CommonRegistrationDetails = () => {
         </FormControl>
       </fieldset>
       {showExamFeeSection && <ExamFee />}
-      {shouldCheckIntegrationAssistance && <IntegrationAssistanceExamFee />}
       <H2 className="public-registration__grid__form-container__terms-and-conditions">
         {t('termsAndConditions.title')}
       </H2>
@@ -274,6 +314,7 @@ export const CommonRegistrationDetails = () => {
               <>
                 <li>{t('termsAndConditions.item7Free')}</li>
                 <li>{t('termsAndConditions.item8Free')}</li>
+                <FreeOtherPartialExamTerms examSession={examSession} />
               </>
             ) : (
               <>

@@ -2,7 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { APIResponseStatus } from 'shared/enums';
 
 import {
-  IntegrationAssistanceDecision,
+  PublicIntegrationAssistanceResponse,
   PublicIntegrationAssistanceState,
 } from 'interfaces/publicIntegrationAssistance';
 
@@ -18,13 +18,16 @@ const publicIntegrationAssistanceSlice = createSlice({
       state.status = APIResponseStatus.InProgress;
       state.registrationId = action.payload;
       state.decision = undefined;
+      state.otherPartialExamRegistered = undefined;
     },
     acceptIntegrationAssistance(
       state,
-      action: PayloadAction<IntegrationAssistanceDecision>,
+      action: PayloadAction<PublicIntegrationAssistanceResponse>,
     ) {
       state.status = APIResponseStatus.Success;
-      state.decision = action.payload;
+      state.decision = action.payload.decision;
+      state.otherPartialExamRegistered =
+        action.payload.otherPartialExamRegistered;
     },
     rejectIntegrationAssistance(state) {
       state.status = APIResponseStatus.Error;

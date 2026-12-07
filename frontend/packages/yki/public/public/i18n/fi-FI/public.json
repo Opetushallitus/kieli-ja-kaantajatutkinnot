@@ -344,6 +344,10 @@
             }
           },
           "finnishSSN": "Onko sinulla suomalainen henkilötunnus? *",
+          "freeOnce": {
+            "description": "Sinulla on oikeus ilmoittautua maksutta yhteen (1) YKI-testiin.",
+            "otherPartialExam": "Jos ilmoittaudut tämän tutkintopäivän ja tämän järjestäjän toiseen osakokeeseen, niin se ilmoittautuminen on myös maksuton."
+          },
           "instructionLanguage": "Millä kielellä haluat tehtävien ohjeet? *",
           "labels": {
             "address": "Katuosoite",
@@ -401,6 +405,8 @@
             "item7LinkText": "Opetushallituksen verkkosivuilta.",
             "item8": "Jos et voi osallistua ja perut ilmoittautumisen muun syyn kuin sairastumisen takia, et saa tutkintomaksua takaisin (laki yleisistä kielitutkinnoista 964/2004, §11).",
             "item8Free": "Jos et osallistu testiin ja et peru ilmoittautumista, menetät yhden maksuttoman ilmoittautumisen.",
+            "itemFreeNoOtherPartialExams": "Et voi ilmoittautua muiden tutkintopäivien tai muiden järjestäjien osakokeisiin maksutta.",
+            "itemFreeOtherPartialExam": "Voit ilmoittautua maksutta vielä: {{date}} {{languageAndLevel}}, {{partialExam}}, {{organizer}}",
             "label": "Hyväksyn ilmoittautumisen ja maksun ehdot *",
             "labelFree": "Hyväksyn ilmoittautumisen ehdot *",
             "link": "https://www.oph.fi/fi/koulutus-ja-tutkinnot/ilmoittautuminen-yki-testiin#anchor-tutkintoon-ilmoittautumisen-ja-maksun-ehdot",

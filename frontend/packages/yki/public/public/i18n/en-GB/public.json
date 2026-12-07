@@ -344,6 +344,10 @@
             }
           },
           "finnishSSN": "Do you have a Finnish personal identity code? *",
+          "freeOnce": {
+            "description": "You have the right to register for one (1) YKI test free of charge.",
+            "otherPartialExam": "If you register for the other subtest on this test day with this organiser, that registration is also free of charge."
+          },
           "instructionLanguage": "In which language do you wish to read the instructions of the tasks? *",
           "labels": {
             "address": "Street address",
@@ -401,6 +405,8 @@
             "item7LinkText": "the Finnish National Agency for Education’s website.",
             "item8": "If you cannot take the test and cancel your registration for a reason other than illness, you will not receive a refund of the test fee (Act on National Certificates of Language Proficiency 964/2004, section 11).",
             "item8Free": "If you do not take the test and do not cancel your registration, you will lose one free registration.",
+            "itemFreeNoOtherPartialExams": "You cannot register free of charge for subtests on other test days or with other organisers.",
+            "itemFreeOtherPartialExam": "You can still register free of charge for: {{date}} {{languageAndLevel}}, {{partialExam}}, {{organizer}}",
             "label": "I accept the terms and conditions for registration and payment *",
             "labelFree": "I agree to the terms and conditions for registration *",
             "link": "https://www.oph.fi/en/education-and-qualifications/registering-yki-test#anchor-terms-and-conditions-for-test-registration-and-payment-",

@@ -23,7 +23,7 @@ function* checkIntegrationAssistanceSaga(action: PayloadAction<number>) {
         ),
       );
     const { decision, freeRegistrationId } = response.data;
-    yield put(acceptIntegrationAssistance(decision));
+    yield put(acceptIntegrationAssistance(response.data));
     yield put(
       setPublicFreeRegistration({
         isFree: decision === 'FREE' ? 'YES' : 'NO',

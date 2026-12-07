@@ -10,10 +10,10 @@ import { ExamSessionUtils } from 'utils/examSession';
 export const useIntegrationAssistance = () => {
   const { examSession } = useAppSelector(examSessionSelector);
   const { loggedInSession } = useAppSelector(sessionSelector);
-  const { registration } = useAppSelector(registrationSelector);
-  const { status, registrationId, decision } = useAppSelector(
-    publicIntegrationAssistanceSelector,
-  );
+  const { registration, initRegistration } =
+    useAppSelector(registrationSelector);
+  const { status, registrationId, decision, otherPartialExamRegistered } =
+    useAppSelector(publicIntegrationAssistanceSelector);
 
   const isPossible =
     !!examSession &&
@@ -33,6 +33,18 @@ export const useIntegrationAssistance = () => {
     isForCurrentRegistration &&
     status === APIResponseStatus.Success &&
     decision === 'FREE';
+  const otherPartialExamType = ExamSessionUtils.getOtherPartialExamType(
+    initRegistration.partialExamType,
+  );
+  // The other partial exam of the same exam session is still free to register to.
+  const isFirstPartialExam =
+    isFree && !!otherPartialExamType && otherPartialExamRegistered === false;
 
-  return { isPossible, isPending, isFree };
+  return {
+    isPossible,
+    isPending,
+    isFree,
+    isFirstPartialExam,
+    otherPartialExamType,
+  };
 };

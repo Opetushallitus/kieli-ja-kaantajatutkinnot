@@ -14,7 +14,6 @@ import { H2, H3, Label, Text } from 'components/Text';
 import { usePublicTranslation } from 'configs/i18n';
 import { useAppDispatch, useAppSelector } from 'configs/redux';
 import { RegistrationKind } from 'enums/app';
-import { useIntegrationAssistance } from 'hooks/useIntegrationAssistance';
 import { setUserDeclaredFreeRegistration } from 'redux/reducers/publicFreeRegistration';
 import { publicEducationSelector } from 'redux/selectors/publicEducation';
 import { publicFreeRegistrationSelector } from 'redux/selectors/publicFreeRegistration';
@@ -253,27 +252,6 @@ export const ExamFee = () => {
         </>
       )}
       {attemptsLeft > 0 && !hasKoskiEducation && <UserEducationSelection />}
-    </>
-  );
-};
-
-export const IntegrationAssistanceExamFee = () => {
-  const { t } = usePublicTranslation({
-    keyPrefix: 'yki.component.registration.registrationDetails.examFee',
-  });
-  const { isFree } = useIntegrationAssistance();
-
-  // Nothing about free registration is shown before the right to it is confirmed.
-  if (!isFree) {
-    return null;
-  }
-
-  return (
-    <>
-      <H2 className="public-registration__grid__form-container__exam-fee">
-        {t('title')}
-      </H2>
-      <Text>{t('noFeeRequired')}</Text>
     </>
   );
 };

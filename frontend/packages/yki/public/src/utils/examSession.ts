@@ -261,6 +261,24 @@ export class ExamSessionUtils {
     );
   }
 
+  // The other partial exam of the same exam session, which can be registered to separately.
+  static getOtherPartialExamType(
+    partialExamType?: PartialExamType,
+  ): PartialExamType | undefined {
+    switch (partialExamType) {
+      case 'READ':
+        return 'SPEAK';
+      case 'SPEAK':
+        return 'READ';
+      case 'LISTEN':
+        return 'WRITE';
+      case 'WRITE':
+        return 'LISTEN';
+      default:
+        return undefined;
+    }
+  }
+
   static getPartialExamTypeText(
     examSessionType: ExamSessionType,
     partialExamType?: PartialExamType,

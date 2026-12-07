@@ -6,6 +6,7 @@ import { APIResponseStatus } from 'shared/enums';
 import { CommonRegistrationDetails } from 'components/registration/steps/register/CommonRegistrationDetails';
 import { ConfirmRegistration } from 'components/registration/steps/register/ConfirmRegistration';
 import { EmailRegistrationDetails } from 'components/registration/steps/register/EmailRegistrationDetails';
+import { IntegrationAssistanceInfoBox } from 'components/registration/steps/register/IntegrationAssistanceInfoBox';
 import { DialogContents } from 'components/registration/steps/register/RegistrationNavigationProtectionDialog';
 import { SuomiFiRegistrationDetails } from 'components/registration/steps/register/SuomiFiRegistrationDetails';
 import { H2, Text } from 'components/Text';
@@ -67,6 +68,7 @@ const FillRegistrationDetails = () => {
   return (
     <div className="margin-top-xxl rows gapped">
       <H2>{t('title')}</H2>
+      <IntegrationAssistanceInfoBox />
       <Text>
         {t('description1')}
         {isEmailRegistration && (
