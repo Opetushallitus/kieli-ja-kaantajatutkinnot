@@ -59,7 +59,8 @@ export const ClerkPaymentReport = () => {
     [organizerRegistry],
   );
 
-  const isValid = from && to && !to.isBefore(from, 'day');
+  const isValid =
+    from && to && from.isValid() && to.isValid() && !to.isBefore(from, 'day');
 
   const handleDownload = async () => {
     if (!isValid) return;
@@ -96,6 +97,11 @@ export const ClerkPaymentReport = () => {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(downloadUrl);
+    } catch {
+      showToast({
+        severity: Severity.Error,
+        description: t('toasts.downloadError'),
+      });
     } finally {
       setLoading(false);
     }

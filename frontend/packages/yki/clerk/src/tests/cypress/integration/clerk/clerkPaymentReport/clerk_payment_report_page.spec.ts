@@ -48,4 +48,16 @@ describe('ClerkPaymentReportPage', () => {
     onClerkPaymentReportPage.expectDownloadButtonEnabled();
     onToast.expectNotExist();
   });
+
+  it('should show a download error and allow retry after a network failure', () => {
+    cy.useMswHandlers(
+      http.get(APIEndpoints.ClerkPaymentReportExcel, () =>
+        HttpResponse.error(),
+      ),
+    );
+    onClerkPaymentReportPage.clickDownloadButton();
+
+    onToast.expectText('Raportin luominen epäonnistui');
+    onClerkPaymentReportPage.expectDownloadButtonEnabled();
+  });
 });
