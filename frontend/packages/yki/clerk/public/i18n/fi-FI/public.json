@@ -439,7 +439,7 @@
         }
       },
       "clerkPaymentReport": {
-        "description": "Valitse alta tutkintopäivät, joiden ajalta haluat tarkastella järjestäjien laskutusoikeutta. Oletusarvoisesti valittuna on koko edellinen kuukausi. Voit rajata raporttia myös järjestäjän mukaan. Raportilla ovat maksetut ilmoittautumiset, myös maksun jälkeen perutut. Maksuttomat ilmoittautumiset eivät ole raportilla.",
+        "description": "Valitse alta tutkintopäivät, joiden ajalta haluat tarkastella järjestäjien laskutusoikeutta. Oletusarvoisesti valittuna on koko edellinen kuukausi. Voit rajata raporttia myös järjestäjän mukaan. Raportilla ovat maksetut ilmoittautumiset, myös maksun jälkeen perutut. Maksuttomat ilmoittautumiset ovat mukana raportilla, mutta niistä ei lasketa järjestäjäkorvausta.",
         "download": "Muodosta raportti (.xlsx)",
         "from": "Mistä",
         "organizer": "Järjestäjä",

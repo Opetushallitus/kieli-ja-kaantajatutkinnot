@@ -422,7 +422,7 @@
         }
       },
       "clerkPaymentReport": {
-        "description": "Select the exam dates for which you want to view the amounts organizers have the right to invoice. By default, the entire previous month is selected. You can also limit the report by organizer. The report contains paid registrations, including those cancelled after payment. Free registrations are not in the report.",
+        "description": "Select the exam dates for which you want to view the amounts organizers have the right to invoice. By default, the entire previous month is selected. You can also limit the report by organizer. The report contains paid registrations, including those cancelled after payment. Free registrations are included in the report, but do not contribute to organizer compensation.",
         "download": "Generate report (.xlsx)",
         "from": "From",
         "organizer": "Organizer",

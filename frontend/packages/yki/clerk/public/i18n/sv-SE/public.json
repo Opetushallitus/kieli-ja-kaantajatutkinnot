@@ -439,7 +439,7 @@
         }
       },
       "clerkPaymentReport": {
-        "description": "Välj de examensdatum för vilka du vill granska anordnarnas faktureringsrätt. Som standard är hela föregående månad vald. Du kan också avgränsa rapporten enligt anordnare. Rapporten innehåller betalda anmälningar, även sådana som har annullerats efter betalningen. Avgiftsfria anmälningar ingår inte i rapporten.",
+        "description": "Välj de examensdatum för vilka du vill granska anordnarnas faktureringsrätt. Som standard är hela föregående månad vald. Du kan också avgränsa rapporten enligt anordnare. Rapporten innehåller betalda anmälningar, även sådana som har annullerats efter betalningen. Avgiftsfria anmälningar ingår i rapporten, men ingen anordnarersättning beräknas för dem.",
         "download": "Skapa rapport (.xlsx)",
         "from": "Från",
         "organizer": "Anordnare",
