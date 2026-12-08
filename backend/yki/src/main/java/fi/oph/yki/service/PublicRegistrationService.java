@@ -35,6 +35,7 @@ import fi.oph.yki.repository.IdentityRepository;
 import fi.oph.yki.repository.PersonRepository;
 import fi.oph.yki.repository.RegistrationChangeEventRepository;
 import fi.oph.yki.repository.RegistrationRepository;
+import fi.oph.yki.solki.SolkiService;
 import fi.oph.yki.util.exception.APIException;
 import fi.oph.yki.util.exception.APIExceptionType;
 import java.time.Duration;
@@ -55,6 +56,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @RequiredArgsConstructor
 @Service
@@ -361,6 +363,33 @@ public class PublicRegistrationService {
     return personOid.orElseThrow(() -> new APIException(APIExceptionType.PERSON_CREATION_FAILED));
   }
 
+  /**
+   * As upsert-person! in legacy: the person's details are replaced with the ones from the form.
+   */
+  private Person savePerson(final String personOid, final PublicRegistrationFormDTO formDTO) {
+    final Person person = personRepository
+      .findById(personOid)
+      .orElseGet(() -> {
+        final Person newPerson = new Person();
+        newPerson.setOid(personOid);
+        return newPerson;
+      });
+
+    person.setFirstName(formDTO.firstName());
+    person.setLastName(formDTO.lastName());
+    person.setEmail(formDTO.email());
+    person.setPhoneNumber(formDTO.phoneNumber());
+    person.setSteetAddress(formDTO.streetAddress());
+    person.setPostOffice(formDTO.postOffice());
+    person.setZip(formDTO.zip());
+    person.setNationalityCode(formDTO.nationalities().isEmpty() ? null : formDTO.nationalities().get(0));
+    person.setGender(SolkiService.convertGender(formDTO.gender(), formDTO.ssn()));
+    person.setCountryCode(formDTO.countryCode());
+    person.setModifiedAt(LocalDateTime.now());
+
+    return personRepository.saveAndFlush(person);
+  }
+
   @Transactional
   public PublicRegistrationSubmitResponseDTO submitRegistration(
     final Identity identity,
@@ -386,14 +415,12 @@ public class PublicRegistrationService {
     // Step 3: Get or create person in ONR (oppijanumerorekisteri)
     // TODO: Should we call this inside a transaction,
     //  because we make (possibly multiple) HTTP request(s) inside this method?
-    // TODO: Do something with personOid
-    final Person person = registration.getPerson();
-
-    if (person == null || person.getOid() == null || person.getOid().isEmpty()) {
-      final String personOid = getOrCreatePerson(identity, registrationId, formDTO);
-    }
+    final String personOid = registration.getPerson() != null && StringUtils.hasText(registration.getPerson().getOid())
+      ? registration.getPerson().getOid()
+      : getOrCreatePerson(identity, registrationId, formDTO);
 
     final RegistrationState submittedState = resolveSubmittedState(registration, formDTO.freeRegistrationId());
+    registration.setPerson(savePerson(personOid, formDTO));
     registration.setForm(buildFormJson(formDTO));
     registration.setState(submittedState);
     registration.setExpiresAt(null);

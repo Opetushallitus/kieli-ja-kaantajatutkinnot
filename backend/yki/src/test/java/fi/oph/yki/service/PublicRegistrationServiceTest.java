@@ -35,6 +35,7 @@ import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.RegistrationChangeEvent;
 import fi.oph.yki.model.RegistrationLoginLink;
 import fi.oph.yki.model.type.ExamSessionType;
+import fi.oph.yki.model.type.GenderCode;
 import fi.oph.yki.model.type.IdentityAuthMethod;
 import fi.oph.yki.model.type.PartialExamType;
 import fi.oph.yki.model.type.RegistrationKind;
@@ -922,6 +923,67 @@ public class PublicRegistrationServiceTest {
 
     assertTrue(result.success());
     verify(onrService).findOrCreatePerson(form, registration.getId());
+  }
+
+  @Test
+  public void testSubmitRegistrationSavesPersonFromFormAndAssignsItToRegistration() throws Exception {
+    final Identity identity = persistIdentity();
+    final Registration registration = persistStartedRegistration(identity);
+    final PublicRegistrationFormDTO form = PublicRegistrationFormDTO
+      .builder()
+      .firstName("Testi")
+      .lastName("Henkilö")
+      .nationalities(List.of("246", "752"))
+      .certificateLang("fi")
+      .examLang("fi")
+      .birthdate("1990-01-01")
+      .gender("2")
+      .postOffice("Helsinki")
+      .zip("00100")
+      .streetAddress("Testikatu 1")
+      .phoneNumber("+358401234567")
+      .email("testi@example.com")
+      .countryCode("246")
+      .build();
+    when(onrService.findOrCreatePerson(form, registration.getId())).thenReturn(Optional.of("1.2.246.562.24.9"));
+
+    publicRegistrationService.submitRegistration(identity, registration.getId(), "fi", form);
+    entityManager.flush();
+    entityManager.clear();
+
+    final Registration submitted = registrationRepository.findById(registration.getId()).orElseThrow();
+    assertEquals("1.2.246.562.24.9", submitted.getPerson().getOid());
+    final Person person = personRepository.findById("1.2.246.562.24.9").orElseThrow();
+    assertEquals("Testi", person.getFirstName());
+    assertEquals("Henkilö", person.getLastName());
+    assertEquals("testi@example.com", person.getEmail());
+    assertEquals("+358401234567", person.getPhoneNumber());
+    assertEquals("Testikatu 1", person.getSteetAddress());
+    assertEquals("Helsinki", person.getPostOffice());
+    assertEquals("00100", person.getZip());
+    assertEquals("246", person.getNationalityCode());
+    assertEquals(GenderCode.N, person.getGender());
+    assertEquals("246", person.getCountryCode());
+  }
+
+  @Test
+  public void testSubmitRegistrationUpdatesExistingPersonOfRegistration() {
+    final Person existing = Factory.person();
+    existing.setEmail("vanha@example.com");
+    entityManager.persist(existing);
+    final Identity identity = persistIdentity();
+    final Registration registration = persistStartedRegistration(identity, existing);
+
+    publicRegistrationService.submitRegistration(identity, registration.getId(), "fi", formDTO());
+    entityManager.flush();
+    entityManager.clear();
+
+    verifyNoInteractions(onrService);
+    final Registration submitted = registrationRepository.findById(registration.getId()).orElseThrow();
+    assertEquals(existing.getOid(), submitted.getPerson().getOid());
+    final Person person = personRepository.findById(existing.getOid()).orElseThrow();
+    assertEquals("testi@example.com", person.getEmail());
+    assertEquals(GenderCode.E, person.getGender());
   }
 
   @Test
