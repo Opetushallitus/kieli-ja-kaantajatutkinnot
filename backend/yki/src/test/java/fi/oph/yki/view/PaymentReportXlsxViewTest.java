@@ -9,7 +9,6 @@ import fi.oph.yki.model.type.RegistrationState;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -73,7 +72,7 @@ class PaymentReportXlsxViewTest {
       .render(Map.of(), new MockHttpServletRequest(), response);
 
     assertEquals(
-      "attachment; filename=\"YKI_tutkintomaksut_" + LocalDate.now(ZoneId.of("Europe/Helsinki")) + ".xlsx\"",
+      "attachment; filename=\"YKI_tutkintomaksut_" + LocalDate.now() + ".xlsx\"",
       response.getHeader("Content-Disposition")
     );
 
