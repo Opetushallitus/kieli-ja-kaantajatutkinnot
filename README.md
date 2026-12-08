@@ -345,6 +345,10 @@ The scan is performed only against the default branch of the repository.
 
 Results of the scan are uploaded to the GitHub Security tab and are found under the section [Code scanning](https://github.com/Opetushallitus/kieli-ja-kaantajatutkinnot/security/code-scanning). The results are only available to GitHub users belonging to the Opetushallitus organization.
 
+Also check [Dependabot alerts](https://github.com/Opetushallitus/kieli-ja-kaantajatutkinnot/security/dependabot)
+and run `yarn npm audit --all --recursive` from `frontend`. The scheduled Trivy scan includes development
+dependencies, but unresolved Maven dependency versions can limit its transitive dependency coverage.
+
 ### Updating frontend dependencies for security fixes
 
 Run these commands from `frontend`, using the Yarn version configured by the project.
@@ -374,9 +378,13 @@ The frontend workspaces share `frontend/yarn.lock`, so an update can affect mult
    upgrade the parent dependency to a release that supports it.
 
    Treat `package.json` `resolutions` overrides as a last resort.
-   The remaining overrides are:
+   The remaining override is:
    - `react-is`: matches React 18 for [Material UI compatibility](https://mui.com/material-ui/getting-started/installation/#react-18-and-below).
-   - `sockjs/uuid`: keeps SockJS on a patched UUID version. Upgrading `webpack-dev-server` to version 6 removes SockJS and allows this override to be removed after validation.
+
+   `node-gyp` currently requires `tar` 7. The lockfile uses the available 7.5.24 patch, but additional
+   advisories require `tar` 8. Do not force that major version with a resolution: it removes the Node.js
+   stream API used by `node-gyp` to extract downloaded headers. Recheck upstream `node-gyp` support
+   when addressing these remaining development dependency alerts.
 
 3. Verify the resolved versions:
 
