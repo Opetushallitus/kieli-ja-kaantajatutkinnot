@@ -49,9 +49,8 @@ yarn yki:test:jest -- -u  # Regenerate snapshots
 
 ## Local payment report demo
 
-The payment report uses database compensation schedules. Production migrations
-create the tables without rates; the real amounts have not been confirmed yet.
-The demo seed below supplies fictional rates, not confirmed compensation amounts.
+The payment report uses database compensation schedules. Liquibase supplies the
+confirmed rates; the demo seed below creates only fictional registrations and payments.
 Keep `exam-fee`: it is separate customer pricing. The old
 `organizer-compensation` configuration is no longer used and can be removed from
 your local `application-dev.yaml`.
@@ -66,14 +65,12 @@ your local `application-dev.yaml`.
    `(cd backend/yki && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev)`.
    Wait for startup and Liquibase migrations to complete.
 4. Run `bash scripts/seed-yki-payment-report-demo.sh` from the repository root. This
-   writes a fictional compensation schedule and five fictional registrations with forms and payments to the local Docker
+   writes five fictional registrations with forms and payments to the local Docker
    database for the bundled test organizer, visible in both the participant list and
    payment report. The printed exam date is in the previous calendar month
    at the time the script runs. It fails without making changes if those demo persons
-   already exist or any compensation schedule exists. If the five demo persons
-   already exist but there are no compensation schedules yet, run
-   `bash scripts/seed-yki-payment-report-demo.sh --rates-only` instead. Neither
-   mode replaces existing compensation schedules.
+   already exist. It does not create or replace compensation schedules; the old
+   `--rates-only` option is no longer needed.
 5. Start the clerk frontend against the backend using
    `KIOS="$PWD" scripts/run-frontend-clerk-no-msw.sh`. This sets the clerk package's
    `.env` to disable MSW. Open `http://localhost:4004/yki/v2/virkailija/maksuraportti`
@@ -123,8 +120,16 @@ for each level (`PERUS`, `KESKI`, `YLIN`), shared by all exam languages. Each ro
 places, nonnegative). Full exams use `full_exam`; partial exams use the selected
 subtest amounts, adding both for `ALL_PARTS`. Rates may differ by level, not language.
 
-There is no rate editor or scheduled job. Once the real amounts and effective
-date are confirmed, add them in a new data changeSet in the current YKI changelog.
+The initial schedule is effective from **2026-12-08**. Its confirmed amounts, in euros, are:
+
+| Level | Full exam | Read | Listen | Write | Speak |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PERUS | 91.00 | 16.00 | 16.00 | 26.00 | 32.00 |
+| KESKI | 80.00 | 14.00 | 14.00 | 23.00 | 28.00 |
+| YLIN | 121.00 | 22.00 | 22.00 | 35.00 | 42.00 |
+
+The full-exam rate is independent of the sum of the subtest rates.
+There is no rate editor or scheduled job; rate changes use Liquibase data changeSets.
 For future changes, add a new schedule and its complete rate set; do not overwrite
 earlier schedules if historical reports must keep their amounts. The application
 loads schedules once per report, not once per registration, and does not cache them
@@ -143,12 +148,10 @@ before changing the rates; confirm and reconcile those amounts before retrying.
 The original table-creation changeSet is retained unchanged for databases that
 already applied it.
 
-The table migration alone is not enough to enable paid-registration reports in dev
-or production. Before release, confirm the compensation amounts and effective date
-and include the complete rate data in a new Liquibase changeSet. Otherwise both the
-updated clerk report and the new organiser report fail for any selection containing
-a non-free registration. Never use the fictional demo seed to fill this gap outside
-a local development database.
+The initial rates are supplied by Liquibase, so no separate rate seeding is needed
+in dev or production. Local databases seeded with fictional rates by earlier
+versions of the demo script must have those demo schedules removed before applying
+the initial rate migration. Do not remove real compensation schedules.
 
 A rollback to the application from before this feature leaves unused compensation
 tables. Earlier feature builds that expect `language_code` in the rate table are
