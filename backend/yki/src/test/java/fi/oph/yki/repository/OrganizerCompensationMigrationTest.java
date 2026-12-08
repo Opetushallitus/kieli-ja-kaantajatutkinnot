@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import fi.oph.yki.PostgresTestcontainerConfig;
 import jakarta.annotation.Resource;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import javax.sql.DataSource;
 import liquibase.Contexts;
@@ -17,6 +19,7 @@ import liquibase.exception.LiquibaseException;
 import liquibase.parser.ChangeLogParserFactory;
 import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -34,6 +37,42 @@ class OrganizerCompensationMigrationTest {
 
   @Resource
   private DataSource dataSource;
+
+  @Resource
+  private OrganizerCompensationScheduleRepository scheduleRepository;
+
+  @ParameterizedTest
+  @CsvSource(
+    {
+      "PERUS, 91.00, 16.00, 16.00, 26.00, 32.00",
+      "KESKI, 80.00, 14.00, 14.00, 23.00, 28.00",
+      "YLIN, 121.00, 22.00, 22.00, 35.00, 42.00",
+    }
+  )
+  void testInitialMigrationInstallsConfirmedRates(
+    final String level,
+    final BigDecimal fullExam,
+    final BigDecimal read,
+    final BigDecimal listen,
+    final BigDecimal write,
+    final BigDecimal speak
+  ) {
+    final var schedules = scheduleRepository.findAllByOrderByEffectiveFromAsc();
+    assertEquals(1, schedules.size());
+    final var schedule = schedules.get(0);
+    assertEquals(LocalDate.of(2026, 12, 8), schedule.getEffectiveFrom());
+    assertEquals(3, schedule.getRates().size());
+    final var rate = schedule
+      .getRates()
+      .stream()
+      .filter(candidate -> candidate.getLevelCode().equals(level))
+      .findFirst()
+      .orElseThrow();
+    assertEquals(
+      List.of(fullExam, read, listen, write, speak),
+      List.of(rate.getFullExam(), rate.getRead(), rate.getListen(), rate.getWrite(), rate.getSpeak())
+    );
+  }
 
   @ParameterizedTest
   @ValueSource(booleans = { false, true })

@@ -753,4 +753,22 @@
                              columnNames="schedule_id,level_code"
                              constraintName="organizer_compensation_rate_schedule_level_key"/>
     </changeSet>
+    <changeSet id="2026-12-08-initial-organizer-compensation-rates" author="sawwy">
+        <sql>
+            WITH schedule AS (
+                INSERT INTO organizer_compensation_schedule (effective_from)
+                VALUES (DATE '2026-12-08')
+                RETURNING id
+            )
+            INSERT INTO organizer_compensation_rate
+                (schedule_id, level_code, full_exam, read, listen, write, speak)
+            SELECT schedule.id, rates.level_code, rates.full_exam, rates.read, rates.listen, rates.write, rates.speak
+            FROM schedule
+            CROSS JOIN (VALUES
+                ('PERUS', 91.00, 16.00, 16.00, 26.00, 32.00),
+                ('KESKI', 80.00, 14.00, 14.00, 23.00, 28.00),
+                ('YLIN', 121.00, 22.00, 22.00, 35.00, 42.00)
+            ) AS rates(level_code, full_exam, read, listen, write, speak);
+        </sql>
+    </changeSet>
 </databaseChangeLog>

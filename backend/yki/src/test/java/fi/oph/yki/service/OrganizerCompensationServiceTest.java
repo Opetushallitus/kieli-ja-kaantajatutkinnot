@@ -47,6 +47,12 @@ class OrganizerCompensationServiceTest {
 
   @BeforeEach
   void setup() {
+    // These tests define their own schedules, independently of the rates seeded by Liquibase.
+    for (final var schedule : scheduleRepository.findAllByOrderByEffectiveFromAsc()) {
+      schedule.getRates().forEach(entityManager::remove);
+      entityManager.remove(schedule);
+    }
+    clear();
     organizerCompensationService = new OrganizerCompensationService(scheduleRepository);
   }
 

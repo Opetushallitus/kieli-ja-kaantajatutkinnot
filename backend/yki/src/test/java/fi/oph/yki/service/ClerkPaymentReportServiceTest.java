@@ -80,6 +80,13 @@ public class ClerkPaymentReportServiceTest {
 
   @BeforeEach
   public void setup() {
+    // Keep the synthetic amounts used to verify report totals separate from production rate data.
+    for (final var schedule : scheduleRepository.findAllByOrderByEffectiveFromAsc()) {
+      schedule.getRates().forEach(testEntityManager::remove);
+      testEntityManager.remove(schedule);
+    }
+    testEntityManager.flush();
+    testEntityManager.clear();
     clerkPaymentReportService =
       new ClerkPaymentReportService(
         registrationRepository,
