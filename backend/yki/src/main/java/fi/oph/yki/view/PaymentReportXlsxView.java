@@ -13,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -87,7 +88,10 @@ public class PaymentReportXlsxView extends AbstractXlsxView {
     final @NonNull HttpServletRequest request,
     final @NonNull HttpServletResponse response
   ) {
-    setFilenameHeader(response, String.format("YKI_tutkintomaksut_%s_%s.xlsx", from, to));
+    final String filename = isClerkReport
+      ? String.format("YKI_tutkintomaksut_%s_%s.xlsx", from, to)
+      : String.format("YKI_tutkintomaksut_%s.xlsx", LocalDate.now(ZoneId.of("Europe/Helsinki")));
+    setFilenameHeader(response, filename);
     response.setHeader("Cache-Control", "no-cache, no-store, private, max-age=0, must-revalidate");
     writeExcel(workbook);
   }

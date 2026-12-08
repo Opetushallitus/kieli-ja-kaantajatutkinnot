@@ -9,6 +9,7 @@ import fi.oph.yki.model.type.RegistrationState;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -72,7 +73,7 @@ class PaymentReportXlsxViewTest {
       .render(Map.of(), new MockHttpServletRequest(), response);
 
     assertEquals(
-      "attachment; filename=\"YKI_tutkintomaksut_2026-06-01_2026-06-30.xlsx\"",
+      "attachment; filename=\"YKI_tutkintomaksut_" + LocalDate.now(ZoneId.of("Europe/Helsinki")) + ".xlsx\"",
       response.getHeader("Content-Disposition")
     );
 
@@ -161,6 +162,11 @@ class PaymentReportXlsxViewTest {
     final MockHttpServletResponse response = new MockHttpServletResponse();
     new PaymentReportXlsxView(report, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 30), true)
       .render(Map.of(), new MockHttpServletRequest(), response);
+
+    assertEquals(
+      "attachment; filename=\"YKI_tutkintomaksut_2026-06-01_2026-06-30.xlsx\"",
+      response.getHeader("Content-Disposition")
+    );
 
     try (final XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
       final var sheet = workbook.getSheet("Tutkintomaksut");
