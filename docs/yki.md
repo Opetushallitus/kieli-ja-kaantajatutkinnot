@@ -118,10 +118,10 @@ dates do not affect this selection. One report can use several schedules, and it
 summary adds the resulting registration amounts.
 
 Each schedule has a complete set of rows in `organizer_compensation_rate`, one
-for every supported `(language_code, level_code)` combination. Each row has
+for each level (`PERUS`, `KESKI`, `YLIN`), shared by all exam languages. Each row has
 `full_exam`, `read`, `listen`, `write`, and `speak` amounts in euros (two decimal
 places, nonnegative). Full exams use `full_exam`; partial exams use the selected
-subtest amounts, adding both for `ALL_PARTS`. Rates may differ by language and level.
+subtest amounts, adding both for `ALL_PARTS`. Rates may differ by level, not language.
 
 There is no rate editor or scheduled job. Once the real amounts and effective
 date are confirmed, add them in a new data changeSet in the current YKI changelog.
@@ -130,12 +130,18 @@ earlier schedules if historical reports must keep their amounts. The application
 loads schedules once per report, not once per registration, and does not cache them
 between reports.
 
-A missing schedule or missing language/level row in the applicable schedule stops
+A missing schedule or missing level row in the applicable schedule stops
 the download with `paymentReportCompensationMissing`. It never uses zero or an
 older schedule to hide missing rates. Empty reports and free-only reports need no
 rates; free registrations still have zero compensation.
 
 ### Deploying payment reports
+
+The migration from language-specific rates keeps one row per schedule and level
+when all five amounts agree across languages. If they differ, the migration stops
+before changing the rates; confirm and reconcile those amounts before retrying.
+The original table-creation changeSet is retained unchanged for databases that
+already applied it.
 
 The table migration alone is not enough to enable paid-registration reports in dev
 or production. Before release, confirm the compensation amounts and effective date
@@ -144,9 +150,10 @@ updated clerk report and the new organiser report fail for any selection contain
 a non-free registration. Never use the fictional demo seed to fill this gap outside
 a local development database.
 
-The schema change only adds tables, so the previous application version can run
-with the new schema if an application rollback is needed. Deploy the backend before
-the frontend (or together): the new frontend sends organizer filters and calls a new
+A rollback to the application from before this feature leaves unused compensation
+tables. Earlier feature builds that expect `language_code` in the rate table are
+not compatible with the new schema. Deploy the backend before the frontend (or
+together): the new frontend sends organizer filters and calls a new
 organiser endpoint, neither of which the old backend supports. After deployment,
 check a paid report against the confirmed rates and check an organiser export for
 the intended session. The report now filters by exam date rather than payment date,

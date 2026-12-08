@@ -26,15 +26,14 @@ BEGIN
 
   -- Fictional amounts for local demonstrations only, in euros.
   INSERT INTO organizer_compensation_rate (
-    schedule_id, language_code, level_code, full_exam, read, listen, write, speak
+    schedule_id, level_code, full_exam, read, listen, write, speak
   )
-  SELECT demo_schedule_id, language_code, level_code,
+  SELECT demo_schedule_id, level_code,
     CASE level_code WHEN 'PERUS' THEN 100 WHEN 'KESKI' THEN 110 ELSE 120 END,
     25, 25, 40, 50
-  FROM unnest(ARRAY['fin', 'swe', 'eng', 'spa', 'ita', 'fra', 'sme', 'deu', 'rus']) AS language_code
-  CROSS JOIN unnest(ARRAY['PERUS', 'KESKI', 'YLIN']) AS level_code;
+  FROM unnest(ARRAY['PERUS', 'KESKI', 'YLIN']) AS level_code;
 
-  RAISE NOTICE 'Created a fictional compensation schedule with 27 language/level rates';
+  RAISE NOTICE 'Created a fictional compensation schedule with 3 level rates';
 END
 $rates$;
 
