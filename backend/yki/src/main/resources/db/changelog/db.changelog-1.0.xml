@@ -680,7 +680,7 @@
             <column name="onr_last_sync_at" type="TIMESTAMP WITH TIME ZONE"/>
         </addColumn>
     </changeSet>
-    <changeSet id="2026-12-04-add-organizer-compensation-schedule" author="sawwy">
+    <changeSet id="2026-12-04-add-organizer-compensation-schedule" author="kimmotaskinen-knowit">
         <createTable tableName="organizer_compensation_schedule">
             <column name="id" type="BIGSERIAL" autoIncrement="true">
                 <constraints primaryKey="true" nullable="false"/>
@@ -728,7 +728,7 @@
             CHECK (full_exam &gt;= 0 AND read &gt;= 0 AND listen &gt;= 0 AND write &gt;= 0 AND speak &gt;= 0);
         </sql>
     </changeSet>
-    <changeSet id="2026-12-08-organizer-compensation-by-level" author="sawwy">
+    <changeSet id="2026-12-08-organizer-compensation-by-level" author="kimmotaskinen-knowit">
         <preConditions onFail="HALT" onFailMessage="Organizer compensation rates differ by language. Reconcile amounts per schedule and level before migrating.">
             <sqlCheck expectedResult="0">
                 SELECT count(*) FROM (
@@ -753,7 +753,7 @@
                              columnNames="schedule_id,level_code"
                              constraintName="organizer_compensation_rate_schedule_level_key"/>
     </changeSet>
-    <changeSet id="2026-12-08-initial-organizer-compensation-rates" author="sawwy">
+    <changeSet id="2026-12-08-initial-organizer-compensation-rates" author="kimmotaskinen-knowit">
         <sql>
             WITH schedule AS (
                 INSERT INTO organizer_compensation_schedule (effective_from)
