@@ -21,7 +21,7 @@ import lombok.Setter;
 @Entity
 @Table(
   name = "organizer_compensation_rate",
-  uniqueConstraints = @UniqueConstraint(columnNames = { "schedule_id", "language_code", "level_code" })
+  uniqueConstraints = @UniqueConstraint(columnNames = { "schedule_id", "level_code" })
 )
 public class OrganizerCompensationRate {
 
@@ -34,10 +34,6 @@ public class OrganizerCompensationRate {
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "schedule_id", nullable = false)
   private OrganizerCompensationSchedule schedule;
-
-  @NotNull
-  @Column(name = "language_code", nullable = false, length = 3)
-  private String languageCode;
 
   @NotNull
   @Column(name = "level_code", nullable = false, length = 5)

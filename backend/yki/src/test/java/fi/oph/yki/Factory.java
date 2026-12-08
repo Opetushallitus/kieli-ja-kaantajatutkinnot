@@ -47,12 +47,10 @@ public class Factory {
 
   public static OrganizerCompensationRate organizerCompensationRate(
     final OrganizerCompensationSchedule schedule,
-    final String languageCode,
     final String levelCode
   ) {
     final OrganizerCompensationRate rate = new OrganizerCompensationRate();
     rate.setSchedule(schedule);
-    rate.setLanguageCode(languageCode);
     rate.setLevelCode(levelCode);
     rate.setFullExam(
       new BigDecimal(

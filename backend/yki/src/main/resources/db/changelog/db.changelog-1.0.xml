@@ -728,4 +728,29 @@
             CHECK (full_exam &gt;= 0 AND read &gt;= 0 AND listen &gt;= 0 AND write &gt;= 0 AND speak &gt;= 0);
         </sql>
     </changeSet>
+    <changeSet id="2026-12-08-organizer-compensation-by-level" author="sawwy">
+        <preConditions onFail="HALT" onFailMessage="Organizer compensation rates differ by language. Reconcile amounts per schedule and level before migrating.">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM (
+                    SELECT schedule_id, level_code
+                    FROM organizer_compensation_rate
+                    GROUP BY schedule_id, level_code
+                    HAVING count(DISTINCT (full_exam, read, listen, write, speak)) &gt; 1
+                ) conflicting_rates
+            </sqlCheck>
+        </preConditions>
+        <sql>
+            DELETE FROM organizer_compensation_rate duplicate
+            USING organizer_compensation_rate retained
+            WHERE duplicate.schedule_id = retained.schedule_id
+              AND duplicate.level_code = retained.level_code
+              AND duplicate.id &gt; retained.id;
+        </sql>
+        <dropUniqueConstraint tableName="organizer_compensation_rate"
+                              constraintName="organizer_compensation_rate_schedule_language_level_key"/>
+        <dropColumn tableName="organizer_compensation_rate" columnName="language_code"/>
+        <addUniqueConstraint tableName="organizer_compensation_rate"
+                             columnNames="schedule_id,level_code"
+                             constraintName="organizer_compensation_rate_schedule_level_key"/>
+    </changeSet>
 </databaseChangeLog>

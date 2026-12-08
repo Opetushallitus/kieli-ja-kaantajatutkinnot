@@ -56,10 +56,7 @@ public class OrganizerCompensationService {
     final OrganizerCompensationRate rate = schedule
       .getRates()
       .stream()
-      .filter(candidate ->
-        candidate.getLanguageCode().equals(registration.getLanguageCode()) &&
-        candidate.getLevelCode().equals(registration.getLevelCode())
-      )
+      .filter(candidate -> candidate.getLevelCode().equals(registration.getLevelCode()))
       .findFirst()
       .orElseThrow(() -> missingCompensation(registration));
 
@@ -84,9 +81,8 @@ public class OrganizerCompensationService {
 
   private APIException missingCompensation(final PaymentReportProjection registration) {
     log.error(
-      "Missing organizer compensation for exam date {}, language {} and level {}",
+      "Missing organizer compensation for exam date {} and level {}",
       registration.getExamDate(),
-      registration.getLanguageCode(),
       registration.getLevelCode()
     );
     return new APIException(APIExceptionType.PAYMENT_REPORT_COMPENSATION_MISSING);

@@ -89,17 +89,44 @@ public class ClerkPaymentReportServiceTest {
       );
     final var schedule = testEntityManager.persist(Factory.organizerCompensationSchedule(LocalDate.of(2026, 1, 1)));
     for (final String level : List.of("PERUS", "KESKI", "YLIN")) {
-      testEntityManager.persist(Factory.organizerCompensationRate(schedule, "fin", level));
+      testEntityManager.persist(Factory.organizerCompensationRate(schedule, level));
     }
     when(organizationService.getOrganizationNames(anyCollection()))
       .thenReturn(Map.of(ORGANIZER_OID, ORGANIZER_NAME, OTHER_ORGANIZER_OID, OTHER_ORGANIZER_NAME));
   }
 
   @Test
+  public void testFullAndPartialCompensationIsSharedAcrossLanguages() {
+    final var organizer = persistOrganizer(ORGANIZER_OID);
+    final var fullDate = persistExamDate(ExamSessionType.FULL);
+    final var partialDate = persistExamDate(ExamSessionType.READ_SPEAK);
+    for (final String language : List.of("fin", "swe")) {
+      final var person = persistPerson("person-" + language, "Test", language);
+      for (final var date : List.of(fullDate, partialDate)) {
+        final var session = persistExamSession(organizer, date, "KESKI");
+        session.setLanguage(language);
+        persistRegistration(person, session, RegistrationState.COMPLETED, PartialExamType.ALL_PARTS);
+      }
+    }
+
+    final var report = getPaymentReport();
+    assertEquals(4, report.rows().size());
+    for (final String language : List.of("suomi", "ruotsi")) {
+      final var rows = report.rows().stream().filter(row -> language.equals(row.examLanguage())).toList();
+      assertEquals(2, rows.size());
+      for (final var row : rows) {
+        assertAmount(row.partialExamListen() == 1 ? "110" : "75", row.organizerCompensation());
+      }
+    }
+    assertEquals(4, report.organizerSummaries().get(0).registrationCount());
+    assertAmount("370", report.organizerSummaries().get(0).organizerCompensation());
+  }
+
+  @Test
   public void testReportTotalsUseEachExamDateRatherThanPaymentDate() {
     final var changeDate = EXAM_DATE.plusDays(1);
     final var nextSchedule = testEntityManager.persist(Factory.organizerCompensationSchedule(changeDate));
-    final var nextRate = Factory.organizerCompensationRate(nextSchedule, "fin", "KESKI");
+    final var nextRate = Factory.organizerCompensationRate(nextSchedule, "KESKI");
     nextRate.setFullExam(new BigDecimal("125.75"));
     testEntityManager.persist(nextRate);
     final var organizer = persistOrganizer(ORGANIZER_OID);

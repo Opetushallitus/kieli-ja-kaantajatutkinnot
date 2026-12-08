@@ -71,7 +71,7 @@ class OrganizerCompensationServiceTest {
     final BigDecimal expected
   ) {
     createSchedule(EFFECTIVE_FROM);
-    final var registration = registration(1L, EFFECTIVE_FROM, "fin", levelCode, examSessionType, partialExamType);
+    final var registration = registration(1L, EFFECTIVE_FROM, levelCode, examSessionType, partialExamType);
 
     final Map<Long, BigDecimal> amounts = organizerCompensationService.getCompensations(List.of(registration));
     assertAmount(expected, amounts.get(1L));
@@ -80,14 +80,14 @@ class OrganizerCompensationServiceTest {
   @Test
   void testReportCanUseSeveralSchedulesWithInclusiveEffectiveDatesAndEarliestFallback() {
     final var later = entityManager.persist(Factory.organizerCompensationSchedule(LocalDate.of(2026, 7, 1)));
-    final var laterRate = Factory.organizerCompensationRate(later, "fin", "KESKI");
+    final var laterRate = Factory.organizerCompensationRate(later, "KESKI");
     laterRate.setFullExam(new BigDecimal("125.75"));
     entityManager.persist(laterRate);
     createSchedule(EFFECTIVE_FROM);
-    final var beforeFirst = fullRegistration(1L, EFFECTIVE_FROM.minusDays(1), "fin", "KESKI");
-    final var beforeChange = fullRegistration(2L, LocalDate.of(2026, 6, 30), "fin", "KESKI");
-    final var onChange = fullRegistration(3L, LocalDate.of(2026, 7, 1), "fin", "KESKI");
-    final var afterChange = fullRegistration(4L, LocalDate.of(2027, 1, 1), "fin", "KESKI");
+    final var beforeFirst = fullRegistration(1L, EFFECTIVE_FROM.minusDays(1), "KESKI");
+    final var beforeChange = fullRegistration(2L, LocalDate.of(2026, 6, 30), "KESKI");
+    final var onChange = fullRegistration(3L, LocalDate.of(2026, 7, 1), "KESKI");
+    final var afterChange = fullRegistration(4L, LocalDate.of(2027, 1, 1), "KESKI");
     clear();
 
     final var amounts = organizerCompensationService.getCompensations(
@@ -100,12 +100,8 @@ class OrganizerCompensationServiceTest {
   }
 
   @Test
-  void testRatesVaryByLanguageAndLevelIncludingSubtests() {
-    final var schedule = createSchedule(EFFECTIVE_FROM);
-    final var swedish = Factory.organizerCompensationRate(schedule, "swe", "KESKI");
-    swedish.setRead(new BigDecimal("35.50"));
-    swedish.setSpeak(new BigDecimal("60"));
-    entityManager.persist(swedish);
+  void testSubtestRatesVaryByLevel() {
+    createSchedule(EFFECTIVE_FROM);
     final var basic = scheduleRepository
       .findAllByOrderByEffectiveFromAsc()
       .get(0)
@@ -119,23 +115,20 @@ class OrganizerCompensationServiceTest {
 
     final var amounts = organizerCompensationService.getCompensations(
       List.of(
-        registration(1L, EFFECTIVE_FROM, "fin", "KESKI", ExamSessionType.READ_SPEAK, PartialExamType.ALL_PARTS),
-        registration(2L, EFFECTIVE_FROM, "swe", "KESKI", ExamSessionType.READ_SPEAK, PartialExamType.ALL_PARTS),
-        registration(3L, EFFECTIVE_FROM, "fin", "PERUS", ExamSessionType.READ_SPEAK, PartialExamType.READ)
+        registration(1L, EFFECTIVE_FROM, "KESKI", ExamSessionType.READ_SPEAK, PartialExamType.ALL_PARTS),
+        registration(2L, EFFECTIVE_FROM, "PERUS", ExamSessionType.READ_SPEAK, PartialExamType.READ)
       )
     );
     assertAmount(new BigDecimal("75"), amounts.get(1L));
-    assertAmount(new BigDecimal("95.50"), amounts.get(2L));
-    assertAmount(new BigDecimal("20"), amounts.get(3L));
+    assertAmount(new BigDecimal("20"), amounts.get(2L));
   }
 
   @Test
-  void testMissingScheduleOrLanguageLevelFailsExplicitly() {
-    final var registration = fullRegistration(1L, EFFECTIVE_FROM, "swe", "KESKI");
+  void testMissingScheduleOrLevelFailsExplicitly() {
+    final var registration = fullRegistration(1L, EFFECTIVE_FROM, "KESKI");
     assertMissing(registration);
     createSchedule(EFFECTIVE_FROM);
-    assertMissing(registration);
-    assertMissing(fullRegistration(2L, EFFECTIVE_FROM, "fin", "OTHER"));
+    assertMissing(fullRegistration(2L, EFFECTIVE_FROM, "OTHER"));
   }
 
   @Test
@@ -143,12 +136,12 @@ class OrganizerCompensationServiceTest {
     createSchedule(EFFECTIVE_FROM);
     entityManager.persist(Factory.organizerCompensationSchedule(EFFECTIVE_FROM.plusMonths(6)));
     clear();
-    assertMissing(fullRegistration(1L, EFFECTIVE_FROM.plusMonths(6), "fin", "KESKI"));
+    assertMissing(fullRegistration(1L, EFFECTIVE_FROM.plusMonths(6), "KESKI"));
   }
 
   @Test
   void testFreeRegistrationsAndEmptyReportsNeedNoSchedule() {
-    final var free = fullRegistration(1L, EFFECTIVE_FROM, "fin", "KESKI");
+    final var free = fullRegistration(1L, EFFECTIVE_FROM, "KESKI");
     when(free.getFreeRegistration()).thenReturn(true);
     assertEquals(Map.of(1L, BigDecimal.ZERO), organizerCompensationService.getCompensations(List.of(free)));
     assertEquals(Map.of(), organizerCompensationService.getCompensations(List.of()));
@@ -161,7 +154,7 @@ class OrganizerCompensationServiceTest {
     final PartialExamType partialExamType
   ) {
     createSchedule(EFFECTIVE_FROM);
-    final var registration = registration(1L, EFFECTIVE_FROM, "fin", "KESKI", examSessionType, partialExamType);
+    final var registration = registration(1L, EFFECTIVE_FROM, "KESKI", examSessionType, partialExamType);
     assertThrows(
       IllegalArgumentException.class,
       () -> organizerCompensationService.getCompensations(List.of(registration))
@@ -171,7 +164,7 @@ class OrganizerCompensationServiceTest {
   private OrganizerCompensationSchedule createSchedule(final LocalDate effectiveFrom) {
     final var schedule = entityManager.persist(Factory.organizerCompensationSchedule(effectiveFrom));
     for (final String level : List.of("PERUS", "KESKI", "YLIN")) {
-      entityManager.persist(Factory.organizerCompensationRate(schedule, "fin", level));
+      entityManager.persist(Factory.organizerCompensationRate(schedule, level));
     }
     clear();
     return schedule;
@@ -197,16 +190,14 @@ class OrganizerCompensationServiceTest {
   private static PaymentReportProjection fullRegistration(
     final Long id,
     final LocalDate examDate,
-    final String languageCode,
     final String levelCode
   ) {
-    return registration(id, examDate, languageCode, levelCode, ExamSessionType.FULL, PartialExamType.ALL_PARTS);
+    return registration(id, examDate, levelCode, ExamSessionType.FULL, PartialExamType.ALL_PARTS);
   }
 
   private static PaymentReportProjection registration(
     final Long id,
     final LocalDate examDate,
-    final String languageCode,
     final String levelCode,
     final ExamSessionType examSessionType,
     final PartialExamType partialExamType
@@ -214,7 +205,6 @@ class OrganizerCompensationServiceTest {
     final var registration = mock(PaymentReportProjection.class);
     when(registration.getRegistrationId()).thenReturn(id);
     when(registration.getExamDate()).thenReturn(examDate);
-    when(registration.getLanguageCode()).thenReturn(languageCode);
     when(registration.getLevelCode()).thenReturn(levelCode);
     when(registration.getExamSessionType()).thenReturn(examSessionType.name());
     when(registration.getPartialExamType()).thenReturn(partialExamType.name());
