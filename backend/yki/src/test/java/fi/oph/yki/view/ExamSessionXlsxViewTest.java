@@ -18,6 +18,7 @@ import fi.oph.yki.repository.ExamSessionRepository;
 import fi.oph.yki.repository.OrganizerRepository;
 import fi.oph.yki.repository.RegistrationRepository;
 import fi.oph.yki.service.ClerkExamSessionService;
+import fi.oph.yki.service.ClerkPaymentReportService;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -70,7 +71,8 @@ class ExamSessionXlsxViewTest {
       mock(ExamDateRepository.class),
       mock(OrganizerRepository.class),
       mock(AuditService.class),
-      onr
+      onr,
+      mock(ClerkPaymentReportService.class)
     );
     final var response = new MockHttpServletResponse();
     service.getExamSessionExcel(1L).render(Map.of(), new MockHttpServletRequest(), response);
