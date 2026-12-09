@@ -967,7 +967,7 @@ $$ LANGUAGE plpgsql
             <column name="value" value="LEGACY"/>
         </insert>
     </changeSet>
-    
+
     <changeSet id="2026-11-17-add-onr-individualisation-to-person" author="saku-koodari">
         <addColumn tableName="person">
             <column name="is_individualized" type="BOOLEAN"/>
