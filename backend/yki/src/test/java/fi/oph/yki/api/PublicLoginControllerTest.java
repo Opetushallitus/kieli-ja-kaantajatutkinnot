@@ -104,7 +104,7 @@ class PublicLoginControllerTest {
       .perform(get("/v2/login/payment").param("code", "code").param("lang", "sv"))
       .andExpect(status().is3xxRedirection())
       .andExpect(
-        redirectedUrl("http://localhost:8083/yki/api/v2/examSession/1/registration/2/payment/redirect?lang=sv")
+        redirectedUrl("http://localhost:8083/yki/v2/api/examSession/1/registration/2/payment/redirect?lang=sv")
       )
       .andReturn();
 
@@ -116,7 +116,7 @@ class PublicLoginControllerTest {
     mockMvc
       .perform(get("/v2/login/payment").param("code", "code"))
       .andExpect(status().is3xxRedirection())
-      .andExpect(redirectedUrl("http://localhost:8083/yki/api/v2/examSession/1/registration/2/payment/redirect"));
+      .andExpect(redirectedUrl("http://localhost:8083/yki/v2/api/examSession/1/registration/2/payment/redirect"));
   }
 
   @Test

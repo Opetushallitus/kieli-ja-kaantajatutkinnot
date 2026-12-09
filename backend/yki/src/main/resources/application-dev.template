@@ -20,6 +20,7 @@ solki:
   person-sync-enabled: false
   exam-session-sync-enabled: false
 app:
+  environment: dev
   v2:
     enabled: true
   payment:

@@ -58,6 +58,8 @@ springdoc:
     path: /api-docs
 app:
   proxy-token: ${proxy-token:"03e2f9b3-d1de-4846-884e-80e6c3d0fae4"}
+  # dev = local and untuva, qa = pallero
+  environment: ${environment:}
   v2:
     enabled: ${v2.enabled:false}
   base-url:
