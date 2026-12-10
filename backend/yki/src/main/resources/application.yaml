@@ -110,6 +110,9 @@ app:
     registration-queue-handler:
       # Only false for tests, otherwise decided by a runtime flag
       enabled: true
+    registration-state-handler:
+      # Sets the EXPIRED_* states, which the rest of the system does not handle yet
+      enabled: ${registration-state-handler.enabled:false}
 host:
   alb: ${virkailija.host.alb:localhost:${server.port}}
 cas:

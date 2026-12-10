@@ -16,7 +16,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
-public interface RegistrationRepository extends JpaRepository<Registration, Long>, RegistrationQueueLiftRepository {
+public interface RegistrationRepository
+  extends JpaRepository<Registration, Long>, RegistrationQueueLiftRepository, RegistrationExpiryRepository {
   List<Registration> getByPersonOid(String personOid);
   Optional<Registration> getByIdAndPersonOidAndStateAndKind(
     Long id,
