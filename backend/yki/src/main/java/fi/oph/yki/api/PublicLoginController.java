@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.http.MediaType;
 import org.springframework.security.cas.authentication.CasAuthenticationToken;
@@ -42,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping(value = "/v2/login", produces = MediaType.APPLICATION_JSON_VALUE)
+@ConditionalOnProperty(name = "app.v2.enabled", havingValue = "true")
 public class PublicLoginController {
 
   private static final Logger LOG = LoggerFactory.getLogger(PublicLoginController.class);

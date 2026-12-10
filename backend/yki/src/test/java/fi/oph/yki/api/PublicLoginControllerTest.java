@@ -45,6 +45,7 @@ import org.springframework.security.cas.authentication.CasAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -52,6 +53,7 @@ import org.springframework.test.web.servlet.MvcResult;
 @WebMvcTest(PublicLoginController.class)
 @Import({ ControllerExceptionAdvice.class, PublicIdentityService.class })
 @WithMockUser
+@TestPropertySource(properties = "app.v2.enabled=true")
 class PublicLoginControllerTest {
 
   private static final String ERROR_URL = "https://foo.bar/yki/ilmoittautuminen/v2/maksu/tila?status=payment-error";
