@@ -1,4 +1,4 @@
-import { call, delay, put, takeLatest } from '@redux-saga/core/effects';
+import { call, delay, put, select, takeLatest } from '@redux-saga/core/effects';
 import { AxiosResponse } from 'axios';
 import dayjs, { Dayjs } from 'dayjs';
 
@@ -14,12 +14,16 @@ import {
   rejectUserOpenRegistrations,
   resetUserOpenRegistrations,
 } from 'redux/reducers/userOpenRegistrations';
+import { isV2EnabledSelector } from 'redux/selectors/featureFlags';
 
 function* loadUserOpenRegistrationsSaga() {
   try {
+    const isV2Enabled: boolean = yield select(isV2EnabledSelector);
     const response: AxiosResponse<UserOpenRegistrationsResponse> = yield call(
       axiosInstance.get,
-      APIEndpoints.OpenRegistrations,
+      isV2Enabled
+        ? APIEndpoints.OpenRegistrationsV2
+        : APIEndpoints.OpenRegistrations,
     );
     yield put(acceptUserOpenRegistrations(response.data));
 

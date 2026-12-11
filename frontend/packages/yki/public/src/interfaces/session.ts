@@ -44,3 +44,14 @@ export type SessionResponse =
   | SuomiFiAuthenticatedSession
   | CasAuthenticatedClerkSession
   | UnauthenticatedSession;
+
+export interface SessionV2User {
+  auth_method: 'EMAIL' | 'SUOMI_FI';
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+}
+
+export interface SessionV2Response {
+  user: SessionV2User | null;
+}

@@ -302,6 +302,23 @@ export const handlers = [
       return notFound();
     }
   }),
+  http.get(APIEndpoints.FeatureFlags, () => {
+    return HttpResponse.json({ v2: false });
+    // return HttpResponse.json({ v2: true });
+  }),
+  http.get(APIEndpoints.SessionV2, () => {
+    return HttpResponse.json({
+      user: {
+        auth_method: 'SUOMI_FI',
+        first_name: 'Susanna',
+        last_name: 'Uusivälimerkki',
+      },
+    });
+    // return HttpResponse.json({ user: null });
+  }),
+  http.get(APIEndpoints.OpenRegistrationsV2, () => {
+    return HttpResponse.json({ open_registrations: [] });
+  }),
   http.get(APIEndpoints.User, () => {
     return HttpResponse.json(SuomiFiAuthenticatedSessionResponse);
     // return HttpResponse.json(NoSessionResponse);

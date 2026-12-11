@@ -8,6 +8,7 @@ import { LangSelector, SkipLink } from 'shared/ods-components';
 import { OPHLogoViewer } from 'components/elements/OPHLogoViewer';
 import { PublicNavigationLinks } from 'components/layouts/publicHeader/PublicNavigationLinks';
 import { SessionStateHeader } from 'components/layouts/SessionStateHeader';
+import { SessionStateHeaderV2 } from 'components/layouts/SessionStateHeaderV2';
 import { Text } from 'components/Text';
 import {
   changeLang,
@@ -16,7 +17,23 @@ import {
   useCommonTranslation,
   usePublicTranslation,
 } from 'configs/i18n';
+import { useAppSelector } from 'configs/redux';
 import { AppRoutes } from 'enums/app';
+import {
+  featureFlagsLoadedSelector,
+  isV2EnabledSelector,
+} from 'redux/selectors/featureFlags';
+
+const SessionState = () => {
+  const isFeatureFlagsLoaded = useAppSelector(featureFlagsLoadedSelector);
+  const isV2Enabled = useAppSelector(isV2EnabledSelector);
+
+  if (!isFeatureFlagsLoaded) {
+    return null;
+  }
+
+  return isV2Enabled ? <SessionStateHeaderV2 /> : <SessionStateHeader />;
+};
 
 export const Header = (): JSX.Element => {
   const translateCommon = useCommonTranslation();
@@ -53,7 +70,7 @@ export const Header = (): JSX.Element => {
             />
           </Toolbar>
         )}
-        <SessionStateHeader />
+        <SessionState />
         <Toolbar className="header__toolbar header__toolbar__logo-and-lang">
           <div className="header__logo">
             <Link to={logoRedirectURL}>
