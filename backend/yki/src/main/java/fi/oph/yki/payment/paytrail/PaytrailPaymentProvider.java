@@ -47,23 +47,19 @@ public class PaytrailPaymentProvider implements PaymentProvider {
 
   private Body getBody(
     final List<Item> itemList,
-    final Long paymentId,
+    final String stamp,
     final String paymentReference,
     final Customer customer,
     final int amount,
-    final AppLocale appLocale
+    final AppLocale appLocale,
+    final String successUrl,
+    final String cancelUrl
   ) {
-    final String stamp = paymentId.toString() + "-" + uuidSource.getRandomNonce();
-
-    final RedirectUrls redirectUrls = RedirectUrls
-      .builder()
-      .success(paytrailConfig.getSuccessUrl(paymentId, appLocale))
-      .cancel(paytrailConfig.getCancelUrl(paymentId, appLocale))
-      .build();
+    final RedirectUrls redirectUrls = RedirectUrls.builder().success(successUrl).cancel(cancelUrl).build();
     final RedirectUrls callbackUrls = RedirectUrls
       .builder()
-      .success(paytrailConfig.getSuccessUrl(paymentId, appLocale) + "&callback=true")
-      .cancel(paytrailConfig.getCancelUrl(paymentId, appLocale) + "&callback=true")
+      .success(successUrl + "&callback=true")
+      .cancel(cancelUrl + "&callback=true")
       .build();
 
     final Body.BodyBuilder bodyBuilder = Body
@@ -94,13 +90,49 @@ public class PaytrailPaymentProvider implements PaymentProvider {
     final int amount,
     final AppLocale appLocale
   ) {
-    if (itemList.isEmpty()) {
+    return postPayment(
+      getBody(
+        itemList,
+        paymentId.toString() + "-" + uuidSource.getRandomNonce(),
+        paymentReference,
+        customer,
+        amount,
+        appLocale,
+        paytrailConfig.getSuccessUrl(paymentId, appLocale),
+        paytrailConfig.getCancelUrl(paymentId, appLocale)
+      )
+    );
+  }
+
+  @Override
+  public PaytrailResponseDTO createEvaluationPayment(
+    @NonNull final List<Item> itemList,
+    final String paymentReference,
+    final Customer customer,
+    final int amount,
+    final AppLocale appLocale
+  ) {
+    return postPayment(
+      getBody(
+        itemList,
+        uuidSource.getRandomNonce(),
+        paymentReference,
+        customer,
+        amount,
+        appLocale,
+        paytrailConfig.getEvaluationSuccessUrl(appLocale),
+        paytrailConfig.getEvaluationCancelUrl(appLocale)
+      )
+    );
+  }
+
+  private PaytrailResponseDTO postPayment(final Body body) {
+    if (body.items().isEmpty()) {
       throw new RuntimeException("itemList is required");
     }
 
     final ObjectMapper objectMapper = new ObjectMapper();
     final Map<String, String> headers = getHeaders();
-    final Body body = getBody(itemList, paymentId, paymentReference, customer, amount, appLocale);
     final String secret = paytrailConfig.getSecret();
 
     String bodyJson = null;

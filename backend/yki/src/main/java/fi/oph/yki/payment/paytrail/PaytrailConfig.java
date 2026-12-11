@@ -29,6 +29,16 @@ public class PaytrailConfig {
     return String.format("%s/payment/%d/cancel?lang=%s", baseUrl, paymentId, appLocale.name().toLowerCase());
   }
 
+  // The evaluation payment is created before its row is saved, so the URLs carry no id and the
+  // payment is found by the transaction id Paytrail sends back, as in legacy
+  public String getEvaluationSuccessUrl(final AppLocale appLocale) {
+    return String.format("%s/public/evaluation/payment/success?lang=%s", baseUrl, appLocale.name().toLowerCase());
+  }
+
+  public String getEvaluationCancelUrl(final AppLocale appLocale) {
+    return String.format("%s/public/evaluation/payment/cancel?lang=%s", baseUrl, appLocale.name().toLowerCase());
+  }
+
   // TODO: could be moved elsewhere, mocked in tests
   public String getTimestamp() {
     return ZonedDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ISO_INSTANT);

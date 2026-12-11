@@ -5,6 +5,7 @@ import fi.oph.yki.model.EmailType;
 import fi.oph.yki.model.Evaluation;
 import fi.oph.yki.model.EvaluationOrder;
 import fi.oph.yki.model.EvaluationOrderSubtest;
+import fi.oph.yki.model.EvaluationPayment;
 import fi.oph.yki.model.ExamDate;
 import fi.oph.yki.model.ExamDateLanguage;
 import fi.oph.yki.model.ExamPayment;
@@ -170,8 +171,27 @@ public class Factory {
   public static EvaluationOrder evaluationOrder(final Evaluation evaluation) {
     final EvaluationOrder evaluationOrder = new EvaluationOrder();
     evaluationOrder.setEvaluation(evaluation);
+    evaluationOrder.setFirstNames("Matti Juhani");
+    evaluationOrder.setLastName("Meikäläinen");
+    evaluationOrder.setEmail("matti@example.com");
+    evaluationOrder.setBirthdate("1990-01-01");
+    evaluationOrder.setCreatedAt(LocalDateTime.of(2026, 7, 1, 12, 0));
 
     return evaluationOrder;
+  }
+
+  public static EvaluationPayment evaluationPayment(final EvaluationOrder evaluationOrder) {
+    final EvaluationPayment evaluationPayment = new EvaluationPayment();
+    evaluationPayment.setEvaluationOrder(evaluationOrder);
+    evaluationPayment.setState(PaymentState.UNPAID);
+    evaluationPayment.setAmount(new BigDecimal("110.00"));
+    evaluationPayment.setReference("YKI-EVAL-" + evaluationOrder.getId());
+    evaluationPayment.setTransactionId("transaction-" + evaluationOrder.getId());
+    evaluationPayment.setHref("https://pay.paytrail.com/pay/" + evaluationOrder.getId());
+    evaluationPayment.setCreatedAt(LocalDateTime.of(2026, 7, 1, 12, 0));
+    evaluationPayment.setModifiedAt(LocalDateTime.of(2026, 7, 1, 12, 0));
+
+    return evaluationPayment;
   }
 
   public static EvaluationOrderSubtest evaluationOrderSubtest(

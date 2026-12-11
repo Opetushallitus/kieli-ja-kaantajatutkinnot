@@ -17,5 +17,13 @@ public interface PaymentProvider {
     final AppLocale appLocale
   );
 
+  PaytrailResponseDTO createEvaluationPayment(
+    final List<Item> itemList,
+    final String paymentReference,
+    final Customer customer,
+    final int amount,
+    final AppLocale appLocale
+  );
+
   boolean validate(final Map<String, String> paymentParams);
 }

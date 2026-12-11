@@ -585,7 +585,7 @@ public class RegistrationEmailService {
       .orElse(null);
   }
 
-  private static String levelKey(final String levelCode) {
+  static String levelKey(final String levelCode) {
     return switch (levelCode) {
       case "PERUS" -> "common.level.basic";
       case "KESKI" -> "common.level.middle";

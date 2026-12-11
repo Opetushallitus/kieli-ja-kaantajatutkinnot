@@ -32,6 +32,21 @@ public class EvaluationOrder {
   @JoinColumn(name = "evaluation_id", nullable = false)
   private Evaluation evaluation;
 
+  @Column(name = "first_names", nullable = false)
+  private String firstNames;
+
+  @Column(name = "last_name", nullable = false)
+  private String lastName;
+
+  @Column(name = "email")
+  private String email;
+
+  @Column(name = "birthdate")
+  private String birthdate;
+
+  @Column(name = "created")
+  private LocalDateTime createdAt;
+
   @Column(name = "deleted_at")
   private LocalDateTime deletedAt;
 

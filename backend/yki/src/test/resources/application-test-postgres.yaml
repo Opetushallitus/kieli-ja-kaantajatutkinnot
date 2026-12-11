@@ -22,3 +22,8 @@ exam-fee:
   keski-listen: 44.50
   keski-write: 70
   keski-speak: 84
+evaluation-fee:
+  reading: 50
+  listening: 55.50
+  writing: 60
+  speaking: 65

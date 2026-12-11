@@ -49,6 +49,10 @@ public class RegistrationSubtestUtil {
     };
   }
 
+  public static String subtestKey(final fi.oph.yki.model.type.Subtest subtest) {
+    return translationKey(Subtest.valueOf(subtest.name()));
+  }
+
   public static List<String> subtestKeys(final ExamSessionType examSessionType, final PartialExamType partialExamType) {
     final Set<Subtest> pool = pool(examSessionType);
     final Set<Subtest> picked = picked(partialExamType);
