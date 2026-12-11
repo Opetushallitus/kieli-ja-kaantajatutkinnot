@@ -9,6 +9,7 @@ import fi.oph.yki.util.exception.APIException;
 import fi.oph.yki.util.exception.APIExceptionType;
 import jakarta.servlet.http.HttpSession;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PublicIdentityService {
 
   private static final String IDENTITY_ID_SESSION_KEY = "identityId";
+  private static final String EMAIL_SESSION_KEY = "identityEmail";
+  private static final String PAYMENT_LINK_LOGIN_SESSION_KEY = "isPaymentLinkLogin";
 
   private final IdentityRepository identityRepository;
 
@@ -42,6 +45,13 @@ public class PublicIdentityService {
     }
   }
 
+  @Transactional(readOnly = true)
+  public Optional<Identity> findIdentityFromSession(final HttpSession session) {
+    final Long identityId = (Long) session.getAttribute(IDENTITY_ID_SESSION_KEY);
+
+    return identityId != null ? identityRepository.findById(identityId) : Optional.empty();
+  }
+
   @Transactional
   public Identity getOrCreateIdentityFromSession(final HttpSession session) {
     final Long existingIdentityId = (Long) session.getAttribute(IDENTITY_ID_SESSION_KEY);
@@ -59,8 +69,35 @@ public class PublicIdentityService {
     return identity;
   }
 
+  /**
+   * A new login replaces the details of an earlier login in the same session.
+   */
   public void setIdentityToSession(final HttpSession session, final Identity identity) {
     session.setAttribute(IDENTITY_ID_SESSION_KEY, identity.getId());
+    session.removeAttribute(EMAIL_SESSION_KEY);
+    session.removeAttribute(PAYMENT_LINK_LOGIN_SESSION_KEY);
+  }
+
+  /**
+   * The email of an email login. The identity has no email of its own, and the person may not exist yet.
+   */
+  public void setEmailToSession(final HttpSession session, final String email) {
+    session.setAttribute(EMAIL_SESSION_KEY, email);
+  }
+
+  public Optional<String> getEmailFromSession(final HttpSession session) {
+    return Optional.ofNullable((String) session.getAttribute(EMAIL_SESSION_KEY));
+  }
+
+  /**
+   * A payment link gives access to the payment only. As in legacy, the user is not shown as logged in.
+   */
+  public void setPaymentLinkLoginToSession(final HttpSession session) {
+    session.setAttribute(PAYMENT_LINK_LOGIN_SESSION_KEY, Boolean.TRUE);
+  }
+
+  public boolean isPaymentLinkLogin(final HttpSession session) {
+    return Boolean.TRUE.equals(session.getAttribute(PAYMENT_LINK_LOGIN_SESSION_KEY));
   }
 
   @Transactional

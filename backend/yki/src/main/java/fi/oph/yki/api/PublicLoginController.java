@@ -144,6 +144,7 @@ public class PublicLoginController {
       final Registration registration = paymentLink.getRegistration();
 
       publicIdentityService.setIdentityToSession(httpRequest.getSession(true), paymentLink.getIdentity());
+      publicIdentityService.setPaymentLinkLoginToSession(httpRequest.getSession());
       httpRequest.changeSessionId();
 
       redirectUrl =
@@ -175,6 +176,7 @@ public class PublicLoginController {
 
       publicIdentityService.updateAuthMethod(loginLink.getIdentity(), IdentityAuthMethod.EMAIL);
       publicIdentityService.setIdentityToSession(httpRequest.getSession(true), loginLink.getIdentity());
+      publicIdentityService.setEmailToSession(httpRequest.getSession(), loginLink.getEmail());
       publicRegistrationService.setRegistrationEmailAuthDetails(registration, loginLink.getEmail());
       httpRequest.changeSessionId();
 
