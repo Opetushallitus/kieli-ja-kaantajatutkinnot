@@ -50,7 +50,6 @@ class PublicRegistrationControllerTest {
 
   private static final String PAYMENT_REDIRECT_URL = "/v2/api/examSession/1/registration/2/payment/redirect";
   private static final String LOGIN_LINK_URL = "/v2/api/examSession/1/registration/2/login-link";
-  private static final String EDUCATIONS_URL = "/v2/api/examSession/1/registration/education";
   private static final String EDUCATION_URL = "/v2/api/examSession/1/registration/2/education";
   private static final String PERSON_OID = "1.2.246.562.24.00000000001";
   private static final String PAYTRAIL_URL = "https://pay.paytrail.com/pay/test";
@@ -212,11 +211,13 @@ class PublicRegistrationControllerTest {
 
   @Test
   public void testGetEducationsUsesPersonOidFromIdentity() throws Exception {
+    final Registration registration = new Registration();
     when(koskiService.getEducations(PERSON_OID)).thenReturn(List.of());
-    when(registrationService.getUsedFreeRegistrations(PERSON_OID)).thenReturn(2);
+    when(registrationService.findRegistration(2L, PERSON_OID)).thenReturn(registration);
+    when(registrationService.getUsedFreeRegistrations(registration)).thenReturn(2L);
 
     mockMvc
-      .perform(get(EDUCATIONS_URL))
+      .perform(get(EDUCATION_URL))
       .andExpect(status().isOk())
       .andExpect(jsonPath("$.usedFreeRegistrations").value(2));
   }
@@ -225,7 +226,7 @@ class PublicRegistrationControllerTest {
   public void testGetEducationsWithoutPersonIsBadRequest() throws Exception {
     identity.setPerson(null);
 
-    mockMvc.perform(get(EDUCATIONS_URL)).andExpect(status().isBadRequest());
+    mockMvc.perform(get(EDUCATION_URL)).andExpect(status().isBadRequest());
 
     verifyNoInteractions(koskiService, registrationService);
   }
@@ -235,7 +236,7 @@ class PublicRegistrationControllerTest {
     final Registration registration = new Registration();
     final PublicEducationUpdateDTO educationUpdateDTO = PublicEducationUpdateDTO.builder().build();
     when(registrationService.findRegistration(2L, PERSON_OID)).thenReturn(registration);
-    when(registrationService.hasFreeRegistrationsLeft(PERSON_OID)).thenReturn(true);
+    when(registrationService.hasFreeRegistrationsLeft(registration)).thenReturn(true);
     when(registrationService.updateFreeRegistration(registration, educationUpdateDTO))
       .thenReturn(PublicFreeRegistrationDTO.builder().id(3L).build());
 
@@ -247,7 +248,9 @@ class PublicRegistrationControllerTest {
 
   @Test
   public void testUpdateEducationWithoutFreeRegistrationsLeftIsBadRequest() throws Exception {
-    when(registrationService.hasFreeRegistrationsLeft(PERSON_OID)).thenReturn(false);
+    final Registration registration = new Registration();
+    when(registrationService.findRegistration(2L, PERSON_OID)).thenReturn(registration);
+    when(registrationService.hasFreeRegistrationsLeft(registration)).thenReturn(false);
 
     mockMvc
       .perform(post(EDUCATION_URL).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))

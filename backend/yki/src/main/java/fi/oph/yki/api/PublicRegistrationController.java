@@ -123,15 +123,17 @@ public class PublicRegistrationController {
     publicRegistrationService.cancelRegistration(identity, examSessionId, registrationId);
   }
 
-  @GetMapping(path = "/education")
+  @GetMapping(path = "/{registrationId}/education")
   public PublicEducationAndFreeRegistrationsCountDTO getEducations(
     @PathVariable final long examSessionId,
+    @PathVariable final long registrationId,
     final HttpSession session
   ) {
     final String oid = getPersonOid(identityService.getIdentityFromSession(session));
 
     final List<PublicEducationDTO> educations = koskiService.getEducations(oid);
-    final int usedFreeRegistrations = registrationService.getUsedFreeRegistrations(oid);
+    final Registration registration = registrationService.findRegistration(registrationId, oid);
+    final long usedFreeRegistrations = registrationService.getUsedFreeRegistrations(registration);
 
     return PublicEducationAndFreeRegistrationsCountDTO
       .builder()
@@ -151,7 +153,7 @@ public class PublicRegistrationController {
     final String oid = getPersonOid(identityService.getIdentityFromSession(session));
     final Registration registration = registrationService.findRegistration(registrationId, oid);
 
-    if (!registrationService.hasFreeRegistrationsLeft(oid)) {
+    if (!registrationService.hasFreeRegistrationsLeft(registration)) {
       throw new APIException(APIExceptionType.FREE_REGISTRATIONS_EXHAUSTED);
     }
 

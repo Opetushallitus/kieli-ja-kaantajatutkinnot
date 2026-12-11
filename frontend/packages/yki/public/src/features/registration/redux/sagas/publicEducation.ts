@@ -26,7 +26,7 @@ function* getKoskiEducationsSaga() {
       APIEndpoints.PublicKoskiEducationsV2.replace(
         /:examSessionId/,
         `${registration.examSessionId}`,
-      ),
+      ).replace(/:registrationId/, `${registration.id}`),
     );
     const { educations, usedFreeRegistrations } = response.data;
     const freeRegistrationBases = educations.map(
