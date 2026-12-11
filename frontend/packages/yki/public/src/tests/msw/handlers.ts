@@ -397,13 +397,13 @@ export const handlers = [
   http.post(APIEndpoints.PublicFreeRegistrationEducation, () => {
     return HttpResponse.json({ id: 1337 }, { status: 201 });
   }),
-  http.get(APIEndpoints.PublicKoskiEducationsV2, async () => {
+  http.get(APIEndpoints.PublicEducationV2, async () => {
     return HttpResponse.json({
       educations: [{ educationType: 'ylioppilastutkinto', isActive: true }],
       usedFreeRegistrations: 2,
     });
   }),
-  http.post(APIEndpoints.PublicFreeRegistrationEducationV2, () => {
+  http.post(APIEndpoints.PublicEducationV2, () => {
     return HttpResponse.json({ id: 1337 }, { status: 201 });
   }),
   http.get(APIEndpoints.LoginLinkInfo, () => {

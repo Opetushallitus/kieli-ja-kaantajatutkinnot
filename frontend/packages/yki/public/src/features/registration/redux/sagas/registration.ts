@@ -94,7 +94,7 @@ function* submitRegistrationFormSaga() {
       ).replace(/:registrationId/, `${registrationState.registration.id}`);
     if (isFree === 'YES' && basis) {
       const registrationEducationEndpoint =
-        APIEndpoints.PublicFreeRegistrationEducationV2.replace(
+        APIEndpoints.PublicEducationV2.replace(
           /:examSessionId/,
           `${registrationState.registration.examSessionId}`,
         ).replace(/:registrationId/, `${registrationState.registration.id}`);

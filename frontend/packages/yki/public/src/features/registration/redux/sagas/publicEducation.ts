@@ -23,7 +23,7 @@ function* getKoskiEducationsSaga() {
       yield select(registrationSelector);
     const response: AxiosResponse<PublicEducationResponse> = yield call(
       axiosInstance.get,
-      APIEndpoints.PublicKoskiEducationsV2.replace(
+      APIEndpoints.PublicEducationV2.replace(
         /:examSessionId/,
         `${registration.examSessionId}`,
       ).replace(/:registrationId/, `${registration.id}`),
