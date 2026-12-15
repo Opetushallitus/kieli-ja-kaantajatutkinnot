@@ -167,6 +167,12 @@ export class SerializationUtils {
         return RegistrationStates.Started;
       case 'EXPIRED':
         return RegistrationStates.Expired;
+      case 'EXPIRED_NOT_SUBMITTED':
+        return RegistrationStates.ExpiredNotSubmitted;
+      case 'EXPIRED_NOT_PAID':
+        return RegistrationStates.ExpiredNotPaid;
+      case 'EXPIRED_QUEUE':
+        return RegistrationStates.ExpiredQueue;
       case 'CANCELLED':
         return RegistrationStates.Cancelled;
       case 'PAID_AND_CANCELLED':
@@ -371,7 +377,8 @@ export class SerializationUtils {
       liftedFromQueueAt &&
       (state === RegistrationStates.Submitted ||
         state === RegistrationStates.Cancelled ||
-        state === RegistrationStates.Expired)
+        state === RegistrationStates.Expired ||
+        state === RegistrationStates.ExpiredNotPaid)
     ) {
       // Customer did not accept the queue offer
       queueSpotOffered.offered = QueueOfferStatus.NotAccepted;

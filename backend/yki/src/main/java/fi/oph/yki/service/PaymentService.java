@@ -92,7 +92,7 @@ public class PaymentService {
 
     if (state == RegistrationState.SUBMITTED) {
       registration.setState(RegistrationState.COMPLETED);
-    } else if (state == RegistrationState.EXPIRED || state == RegistrationState.CANCELLED) {
+    } else if (state.isExpired() || state == RegistrationState.CANCELLED) {
       // Payment can arrive after the registration has expired or been cancelled
       registration.setState(RegistrationState.PAID_AND_CANCELLED);
     } else {

@@ -116,7 +116,10 @@ public class ClerkExamSessionService {
     RegistrationState.SUBMITTED,
     RegistrationState.CANCELLED,
     RegistrationState.PAID_AND_CANCELLED,
-    RegistrationState.EXPIRED
+    RegistrationState.EXPIRED,
+    RegistrationState.EXPIRED_NOT_SUBMITTED,
+    RegistrationState.EXPIRED_NOT_PAID,
+    RegistrationState.EXPIRED_QUEUE
   );
 
   private Map<String, String> getOidToSsnMap(final List<Registration> registrations) {

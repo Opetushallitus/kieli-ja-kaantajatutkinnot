@@ -339,6 +339,21 @@ public class PaymentServiceTest {
   }
 
   @Test
+  public void testFinalizePaymentForExpiredRegistrationMarksPaidAndCancelled() {
+    final Registration registration = persistRegistration(persistIdentity(), RegistrationState.EXPIRED_NOT_PAID);
+    final Payment payment = persistPayment(registration);
+
+    paymentService.finalizePayment(payment.getId(), paymentParams("ok", 16500));
+
+    entityManager.clear();
+    assertEquals(
+      RegistrationState.PAID_AND_CANCELLED,
+      registrationRepository.findById(registration.getId()).orElseThrow().getState()
+    );
+    verify(registrationEmailService, never()).sendPaymentSuccessEmail(any(), any(), anyString());
+  }
+
+  @Test
   public void testFinalizePaymentFailKeepsRegistrationSubmitted() {
     final Registration registration = persistRegistration(persistIdentity(), RegistrationState.SUBMITTED);
     final Payment payment = persistPayment(registration);

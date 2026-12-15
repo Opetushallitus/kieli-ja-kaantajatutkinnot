@@ -83,7 +83,9 @@ public class ExamSessionXlsxDataRowUtil {
     return switch (state) {
       case COMPLETED, SUBMITTED -> Optional.of(Sheet.REGISTERED);
       case PAID_AND_CANCELLED -> Optional.of(Sheet.PAID_AND_CANCELLED);
-      case CANCELLED, EXPIRED -> Optional.of(Sheet.CANCELLED_OR_EXPIRED);
+      case CANCELLED, EXPIRED, EXPIRED_NOT_SUBMITTED, EXPIRED_NOT_PAID, EXPIRED_QUEUE -> Optional.of(
+        Sheet.CANCELLED_OR_EXPIRED
+      );
       default -> Optional.empty();
     };
   }
@@ -206,6 +208,9 @@ public class ExamSessionXlsxDataRowUtil {
       case SUBMITTED -> isQueue ? "Jonossa" : "Ei maksanut";
       case CANCELLED -> isQueue ? "Jonotus peruttu" : "Peruttu";
       case EXPIRED -> isQueue ? "Peruttu, jonotus loppunut" : "Erääntynyt";
+      case EXPIRED_NOT_SUBMITTED -> "Ilmoittautumista ei lähetetty";
+      case EXPIRED_NOT_PAID -> "Erääntynyt, ilmoittautumista ei maksettu";
+      case EXPIRED_QUEUE -> "Peruttu, jonotus loppunut";
       default -> "-";
     };
   }
