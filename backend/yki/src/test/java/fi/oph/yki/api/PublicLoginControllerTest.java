@@ -111,6 +111,7 @@ class PublicLoginControllerTest {
       .andReturn();
 
     assertEquals(3L, result.getRequest().getSession().getAttribute("identityId"));
+    assertEquals(Boolean.TRUE, result.getRequest().getSession().getAttribute("isPaymentLinkLogin"));
   }
 
   @Test
@@ -147,6 +148,8 @@ class PublicLoginControllerTest {
       .andReturn();
 
     assertEquals(3L, result.getRequest().getSession().getAttribute("identityId"));
+    assertEquals("testi@foo.bar", result.getRequest().getSession().getAttribute("identityEmail"));
+    assertNull(result.getRequest().getSession().getAttribute("isPaymentLinkLogin"));
     assertEquals(IdentityAuthMethod.EMAIL, loginLink.getIdentity().getAuthMethod());
     verify(identityRepository).save(loginLink.getIdentity());
   }
@@ -294,6 +297,7 @@ class PublicLoginControllerTest {
     final RegistrationLoginLink loginLink = new RegistrationLoginLink();
     loginLink.setIdentity(identity);
     loginLink.setRegistration(registration);
+    loginLink.setEmail("testi@foo.bar");
 
     return loginLink;
   }
