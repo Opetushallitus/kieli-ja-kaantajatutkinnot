@@ -1,4 +1,4 @@
-import { call, put, takeLatest } from '@redux-saga/core/effects';
+import { call, put, select, takeLatest } from '@redux-saga/core/effects';
 import { PayloadAction } from '@reduxjs/toolkit';
 import { AxiosResponse } from 'axios';
 
@@ -20,6 +20,7 @@ import {
   rejectEvaluationPeriods,
   storeEvaluationPeriods,
 } from 'redux/reducers/evaluationPeriods';
+import { isV2EnabledSelector } from 'redux/selectors/featureFlags';
 import { SerializationUtils } from 'utils/serialization';
 
 function* loadEvaluationPeriodSaga(action: PayloadAction<number>) {
@@ -27,9 +28,13 @@ function* loadEvaluationPeriodSaga(action: PayloadAction<number>) {
     if (isNaN(action.payload)) {
       throw new Error('Incorrect evaluation period id: ' + action.payload);
     }
+    const isV2Enabled: boolean = yield select(isV2EnabledSelector);
     const response: AxiosResponse<EvaluationPeriodResponse> = yield call(
       axiosInstance.get,
-      APIEndpoints.Evaluation.replace(/:evaluationId/, `${action.payload}`),
+      (isV2Enabled
+        ? APIEndpoints.EvaluationV2
+        : APIEndpoints.Evaluation
+      ).replace(/:evaluationId/, `${action.payload}`),
     );
 
     yield put(
@@ -45,9 +50,10 @@ function* loadEvaluationPeriodSaga(action: PayloadAction<number>) {
 function* loadEvaluationPeriodsSaga() {
   const t = translateOutsideComponent();
   try {
+    const isV2Enabled: boolean = yield select(isV2EnabledSelector);
     const response: AxiosResponse<EvaluationPeriodsResponse> = yield call(
       axiosInstance.get,
-      APIEndpoints.Evaluations,
+      isV2Enabled ? APIEndpoints.EvaluationsV2 : APIEndpoints.Evaluations,
     );
 
     yield put(

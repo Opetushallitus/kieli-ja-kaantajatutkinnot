@@ -20,6 +20,7 @@ import {
   submitEvaluationOrder,
 } from 'redux/reducers/evaluationOrder';
 import { evaluationOrderSelector } from 'redux/selectors/evaluationOrder';
+import { isV2EnabledSelector } from 'redux/selectors/featureFlags';
 import { SerializationUtils } from 'utils/serialization';
 
 function* submitEvaluationOrderSaga() {
@@ -28,13 +29,14 @@ function* submitEvaluationOrderSaga() {
     const evaluationOrder: EvaluationOrderState = yield select(
       evaluationOrderSelector,
     );
+    const isV2Enabled: boolean = yield select(isV2EnabledSelector);
     const lang = getCurrentLang();
     const response: AxiosResponse<EvaluationOrderResponse> = yield call(
       axiosInstance.post,
-      APIEndpoints.EvaluationOrder.replace(
-        /:evaluationId/,
-        `${evaluationOrder.evaluationPeriod?.id}`,
-      ),
+      (isV2Enabled
+        ? APIEndpoints.EvaluationOrderV2
+        : APIEndpoints.EvaluationOrder
+      ).replace(/:evaluationId/, `${evaluationOrder.evaluationPeriod?.id}`),
       JSON.stringify(
         SerializationUtils.serializeEvaluationOrder(evaluationOrder),
       ),
@@ -54,14 +56,15 @@ function* submitEvaluationOrderSaga() {
 
 function* loadEvaluationOrderDetailsSaga(action: PayloadAction<number>) {
   try {
+    const isV2Enabled: boolean = yield select(isV2EnabledSelector);
     const lang = getCurrentLang();
     const id = action.payload;
     const response: AxiosResponse<EvaluationOrderDetailsResponse> = yield call(
       axiosInstance.get,
-      APIEndpoints.EvaluationOrderDetails.replace(
-        /:evaluationOrderId/,
-        `${id}`,
-      ),
+      (isV2Enabled
+        ? APIEndpoints.EvaluationOrderDetailsV2
+        : APIEndpoints.EvaluationOrderDetails
+      ).replace(/:evaluationOrderId/, `${id}`),
       { params: { lang: SerializationUtils.serializeAppLanguage(lang) } },
     );
     yield put(
