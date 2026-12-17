@@ -28,6 +28,11 @@ solki.password={{yki_register_password}}
 solki.person-sync-enabled={{yki_solki_person_sync_enabled}}
 solki.exam-session-sync-enabled={{yki_solki_exam_session_sync_enabled}}
 
+keha.enabled={{yki_keha_enabled}}
+keha.mock.enabled={{yki_keha_mock_enabled}}
+keha.mock.eligible-ssns={{yki_keha_mock_eligible_ssns}}
+keha.mock.error-ssns={{yki_keha_mock_error_ssns}}
+
 koski.url={{yki_koski_url}}
 cas.username={{yki_cas_username}}
 cas.password={{yki_cas_password}}
