@@ -6,6 +6,7 @@ import fi.oph.yki.model.type.PartialExamType;
 import fi.oph.yki.model.type.RegistrationKind;
 import fi.oph.yki.model.type.RegistrationState;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -284,4 +285,18 @@ WHERE r.id = :registrationId
     nativeQuery = true
   )
   void cancel(@Param("registrationId") Long registrationId);
+
+  @Query(
+    "SELECT r.id AS id, r.examSession.id AS examSessionId, r.expiresAt AS expiresAt" +
+    " FROM Registration r" +
+    " WHERE r.identity.id = :identityId" +
+    " AND r.state = :state" +
+    " AND r.expiresAt > :now" +
+    " ORDER BY r.expiresAt ASC, r.id ASC"
+  )
+  List<OpenRegistrationProjection> findOpenRegistrationsByIdentityId(
+    @Param("identityId") long identityId,
+    @Param("state") RegistrationState state,
+    @Param("now") LocalDateTime now
+  );
 }

@@ -1,4 +1,4 @@
-import { call, delay, put, takeLatest } from '@redux-saga/core/effects';
+import { call, delay, put, select, takeLatest } from '@redux-saga/core/effects';
 import { AxiosResponse } from 'axios';
 import dayjs, { Dayjs } from 'dayjs';
 
@@ -8,18 +8,25 @@ import {
   UserOpenRegistration,
   UserOpenRegistrationsResponse,
 } from 'interfaces/publicRegistration';
+import { SessionV2State } from 'redux/reducers/sessionV2';
 import {
   acceptUserOpenRegistrations,
   loadUserOpenRegistrations,
   rejectUserOpenRegistrations,
   resetUserOpenRegistrations,
 } from 'redux/reducers/userOpenRegistrations';
+import { sessionV2Selector } from 'redux/selectors/sessionV2';
 
 function* loadUserOpenRegistrationsSaga() {
   try {
+    // Same choice as the session header: the Java backend when the user is logged in there
+    const { user: sessionV2User }: SessionV2State =
+      yield select(sessionV2Selector);
     const response: AxiosResponse<UserOpenRegistrationsResponse> = yield call(
       axiosInstance.get,
-      APIEndpoints.OpenRegistrations,
+      sessionV2User
+        ? APIEndpoints.OpenRegistrationsV2
+        : APIEndpoints.OpenRegistrations,
     );
     yield put(acceptUserOpenRegistrations(response.data));
 

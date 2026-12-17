@@ -123,6 +123,7 @@ public class PublicLoginController {
         final Person person = personService.createOrUpdatePerson(initialPersonDTO.withPersonOid(personOid.get()));
         publicRegistrationService.updateRegistrationPerson(registrationId, identity, person);
         publicIdentityService.updatePerson(identity, person);
+        publicIdentityService.setIdentityToSession(session, identity);
       }
     }
 
@@ -146,6 +147,7 @@ public class PublicLoginController {
       final Registration registration = paymentLink.getRegistration();
 
       publicIdentityService.setIdentityToSession(httpRequest.getSession(true), paymentLink.getIdentity());
+      publicIdentityService.setPaymentLinkLoginToSession(httpRequest.getSession());
       httpRequest.changeSessionId();
 
       redirectUrl =
@@ -177,6 +179,7 @@ public class PublicLoginController {
 
       publicIdentityService.updateAuthMethod(loginLink.getIdentity(), IdentityAuthMethod.EMAIL);
       publicIdentityService.setIdentityToSession(httpRequest.getSession(true), loginLink.getIdentity());
+      publicIdentityService.setEmailToSession(httpRequest.getSession(), loginLink.getEmail());
       publicRegistrationService.setRegistrationEmailAuthDetails(registration, loginLink.getEmail());
       httpRequest.changeSessionId();
 

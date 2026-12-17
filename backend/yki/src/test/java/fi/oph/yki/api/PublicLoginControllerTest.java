@@ -111,6 +111,7 @@ class PublicLoginControllerTest {
       .andReturn();
 
     assertEquals(3L, result.getRequest().getSession().getAttribute("identityId"));
+    assertEquals(Boolean.TRUE, result.getRequest().getSession().getAttribute("isPaymentLinkLogin"));
   }
 
   @Test
@@ -147,6 +148,8 @@ class PublicLoginControllerTest {
       .andReturn();
 
     assertEquals(3L, result.getRequest().getSession().getAttribute("identityId"));
+    assertEquals("testi@foo.bar", result.getRequest().getSession().getAttribute("identityEmail"));
+    assertNull(result.getRequest().getSession().getAttribute("isPaymentLinkLogin"));
     assertEquals(IdentityAuthMethod.EMAIL, loginLink.getIdentity().getAuthMethod());
     verify(identityRepository).save(loginLink.getIdentity());
   }
@@ -195,6 +198,29 @@ class PublicLoginControllerTest {
     verify(personService).createOrUpdatePerson(argThat(dto -> "1.2.246.562.24.1".equals(dto.personOid())));
     verify(publicRegistrationService).updateRegistrationPerson(2L, identity, person);
     verifyNoInteractions(onrService);
+  }
+
+  @Test
+  public void testSuomiFiLoginReplacesEarlierLoginDetailsInSession() throws Exception {
+    identityInRepository();
+    when(personService.createOrUpdatePerson(any())).thenReturn(new Person());
+    final MockHttpSession session = identitySession();
+    session.setAttribute("isPaymentLinkLogin", Boolean.TRUE);
+    session.setAttribute("identityEmail", "testi@foo.bar");
+
+    mockMvc
+      .perform(
+        get(SUOMI_FI_SUCCESS_URL)
+          .session(session)
+          .with(
+            authentication(casToken(Map.of("personOid", "1.2.246.562.24.1", "firstName", "Testi", "sn", "Henkilö")))
+          )
+      )
+      .andExpect(status().is3xxRedirection());
+
+    assertEquals(3L, session.getAttribute("identityId"));
+    assertNull(session.getAttribute("isPaymentLinkLogin"));
+    assertNull(session.getAttribute("identityEmail"));
   }
 
   @Test
@@ -294,6 +320,7 @@ class PublicLoginControllerTest {
     final RegistrationLoginLink loginLink = new RegistrationLoginLink();
     loginLink.setIdentity(identity);
     loginLink.setRegistration(registration);
+    loginLink.setEmail("testi@foo.bar");
 
     return loginLink;
   }

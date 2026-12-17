@@ -44,7 +44,9 @@ import { ReassessmentPage } from 'pages/ReassessmentPage';
 import { RegistrationPage } from 'pages/RegistrationPage';
 import { RegistrationPaymentStatusPage } from 'pages/RegistrationPaymentStatusPage';
 import { UserDetailsPage } from 'pages/UserDetailsPage';
+import { loadFeatureFlags } from 'redux/reducers/featureFlags';
 import { loadSession } from 'redux/reducers/session';
+import { featureFlagsSelector } from 'redux/selectors/featureFlags';
 import { sessionSelector } from 'redux/selectors/session';
 const ErrorToast = () => {
   useAPIErrorToast();
@@ -97,7 +99,14 @@ const UserPortalSubPage = ({ title, children }: TitlePageProps) => {
 
 export const AppRouter: FC = () => {
   const sessionStatus = useAppSelector(sessionSelector).status;
+  const featureFlagsStatus = useAppSelector(featureFlagsSelector).status;
   const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    if (featureFlagsStatus === APIResponseStatus.NotStarted) {
+      dispatch(loadFeatureFlags());
+    }
+  }, [dispatch, featureFlagsStatus]);
 
   useEffect(() => {
     if (sessionStatus === APIResponseStatus.NotStarted) {

@@ -9,6 +9,7 @@ import { evaluationOrderReducer } from 'redux/reducers/evaluationOrder';
 import { evaluationPeriodsReducer } from 'redux/reducers/evaluationPeriods';
 import { examSessionReducer } from 'redux/reducers/examSession';
 import { examSessionsReducer } from 'redux/reducers/examSessions';
+import { featureFlagsReducer } from 'redux/reducers/featureFlags';
 import { languagesReducer } from 'redux/reducers/languages';
 import { loginLinkReducer } from 'redux/reducers/loginLink';
 import { loginLinkRenewReducer } from 'redux/reducers/loginLinkRenew';
@@ -18,6 +19,7 @@ import { publicFreeRegistrationReducer } from 'redux/reducers/publicFreeRegistra
 import { publicIdentificationReducer } from 'redux/reducers/publicIdentification';
 import { registrationReducer } from 'redux/reducers/registration';
 import { sessionReducer } from 'redux/reducers/session';
+import { sessionV2Reducer } from 'redux/reducers/sessionV2';
 import { userDetailsReducer } from 'redux/reducers/userDetails';
 import { userOpenRegistrationsReducer } from 'redux/reducers/userOpenRegistrations';
 import rootSaga from 'redux/sagas/index';
@@ -31,6 +33,7 @@ export const rootReducer = combineReducers({
   evaluationPeriods: evaluationPeriodsReducer,
   examSessions: examSessionsReducer,
   examSession: examSessionReducer,
+  featureFlags: featureFlagsReducer,
   languages: languagesReducer,
   loginLink: loginLinkReducer,
   loginLinkRenew: loginLinkRenewReducer,
@@ -39,6 +42,7 @@ export const rootReducer = combineReducers({
   registration: registrationReducer,
   registrationV2: registrationFeatureReducer,
   session: sessionReducer,
+  sessionV2: sessionV2Reducer,
   userOpenRegistrations: userOpenRegistrationsReducer,
   userDetails: userDetailsReducer,
   publicEducation: publicEducationReducer,
