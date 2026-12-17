@@ -97,6 +97,13 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
 
   int countByPersonOid(String personOid);
 
+  boolean existsByPersonOidAndExamSessionIdAndIdNotAndStateIn(
+    String personOid,
+    long examSessionId,
+    long id,
+    List<RegistrationState> states
+  );
+
   @Query(
     "SELECT r FROM Registration r WHERE r.person.oid = ?1" +
     " AND r.state <> 'STARTED'" +

@@ -6,6 +6,7 @@ import { APIResponseStatus } from 'shared/enums';
 import { CommonRegistrationDetails } from 'components/registration/steps/register/CommonRegistrationDetails';
 import { ConfirmRegistration } from 'components/registration/steps/register/ConfirmRegistration';
 import { EmailRegistrationDetails } from 'components/registration/steps/register/EmailRegistrationDetails';
+import { IntegrationAssistanceInfoBox } from 'components/registration/steps/register/IntegrationAssistanceInfoBox';
 import { DialogContents } from 'components/registration/steps/register/RegistrationNavigationProtectionDialog';
 import { SuomiFiRegistrationDetails } from 'components/registration/steps/register/SuomiFiRegistrationDetails';
 import { H2, Text } from 'components/Text';
@@ -18,6 +19,7 @@ import { useAppDispatch, useAppSelector } from 'configs/redux';
 import { APIEndpoints } from 'enums/api';
 import { RegistrationKind } from 'enums/app';
 import { PublicRegistrationFormSubmitError } from 'enums/publicRegistration';
+import { useIntegrationAssistance } from 'hooks/useIntegrationAssistance';
 import { useRegistrationNavigationProtection } from 'hooks/useNavigationProtection';
 import { PublicRegistrationErrors } from 'hooks/usePublicRegistrationErrors';
 import { loadLoginLink, resetLoginLink } from 'redux/reducers/loginLink';
@@ -37,6 +39,7 @@ const FillRegistrationDetails = () => {
   const { showErrors, isEmailRegistration } =
     useAppSelector(registrationSelector);
   const { isFree } = useAppSelector(publicFreeRegistrationSelector);
+  const { isFree: isIntegrationAssistanceFree } = useIntegrationAssistance();
   const { registrationKind } =
     useAppSelector(registrationSelector).initRegistration;
   const nationalitiesStatus = useAppSelector(nationalitiesSelector).status;
@@ -67,6 +70,7 @@ const FillRegistrationDetails = () => {
   return (
     <div className="margin-top-xxl rows gapped">
       <H2>{t('title')}</H2>
+      <IntegrationAssistanceInfoBox />
       <Text>
         {t('description1')}
         {isEmailRegistration && (
@@ -96,7 +100,11 @@ const FillRegistrationDetails = () => {
         <Text>{t('whatsNext.description')}</Text>
       )}
       {registrationKind === RegistrationKind.Admission && isFree === 'YES' && (
-        <Text>{t('whatsNext.freeRegistration.description')}</Text>
+        <Text>
+          {isIntegrationAssistanceFree
+            ? t('whatsNext.freeOnce.description')
+            : t('whatsNext.freeRegistration.description')}
+        </Text>
       )}
       {registrationKind === RegistrationKind.Queue && isFree !== 'YES' && (
         <>
@@ -107,7 +115,11 @@ const FillRegistrationDetails = () => {
       {registrationKind === RegistrationKind.Queue && isFree === 'YES' && (
         <>
           <Text>{t('whatsNext.freeRegistration.queued.part1')}</Text>
-          <Text>{t('whatsNext.freeRegistration.queued.part2')}</Text>
+          <Text>
+            {isIntegrationAssistanceFree
+              ? t('whatsNext.freeOnce.queued.part2')
+              : t('whatsNext.freeRegistration.queued.part2')}
+          </Text>
         </>
       )}
     </div>

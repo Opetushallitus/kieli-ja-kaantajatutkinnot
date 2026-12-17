@@ -212,13 +212,7 @@ public class RegistrationService {
           tila -> {
             try {
               var suoritus = tila.suoritus();
-              var examLevel =
-                switch (suoritus.tutkintotaso()) {
-                  case "PT" -> "PERUS";
-                  case "KT" -> "KESKI";
-                  case "YT" -> "YLIN";
-                  default -> throw new RuntimeException("Unknown exam level: " + suoritus.tutkintotaso());
-                };
+              var examLevel = LevelCode.fromKituLevel(suoritus.tutkintotaso()).name();
               final List<Registration> registrations = registrationRepository.findByOidAndExamDetails(
                 suoritus.oppijanumero(),
                 suoritus.tutkintopaiva(),

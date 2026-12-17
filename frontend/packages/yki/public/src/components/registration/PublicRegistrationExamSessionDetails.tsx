@@ -11,6 +11,7 @@ import {
 } from 'configs/i18n';
 import { useAppSelector } from 'configs/redux';
 import { PublicRegistrationFormStep } from 'enums/publicRegistration';
+import { useIntegrationAssistance } from 'hooks/useIntegrationAssistance';
 import { ExamSession } from 'interfaces/examSessions';
 import { PartialExamType } from 'interfaces/publicRegistration';
 import { publicFreeRegistrationSelector } from 'redux/selectors/publicFreeRegistration';
@@ -50,6 +51,7 @@ export const PublicRegistrationExamSessionDetails = ({
     publicFreeRegistrationSelector,
   );
   const { loggedInSession } = useAppSelector(sessionSelector);
+  const { isFree: isIntegrationAssistanceFree } = useIntegrationAssistance();
   const { activeStep, submitRegistration, initRegistration } =
     useAppSelector(registrationSelector);
 
@@ -147,6 +149,8 @@ export const PublicRegistrationExamSessionDetails = ({
             break;
         }
     }
+  } else if (isIntegrationAssistanceFree) {
+    examFeeText = '0 €';
   } else {
     examFeeText = `${ExamSessionUtils.getPartialExamFee(
       examSession,

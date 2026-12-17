@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.JdbcType;
@@ -74,4 +75,7 @@ public class Person {
 
   @Column(name = "onr_last_sync_at")
   private LocalDateTime onrLastSyncAt;
+
+  @Column(name = "uuid", unique = true)
+  private UUID uuid;
 }

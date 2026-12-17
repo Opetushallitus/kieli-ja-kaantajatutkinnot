@@ -5,6 +5,7 @@ import fi.vm.sade.auditlog.Changes;
 import fi.vm.sade.auditlog.Target;
 import fi.vm.sade.auditlog.User;
 import jakarta.annotation.Resource;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -75,6 +76,13 @@ public class AuditService {
   private void logPublic(final YkiOperation operation, final Target target, final Changes changes) {
     final User user = AuditUtil.getPublicUser();
     audit.log(user, operation, target, changes);
+  }
+
+  public void logIntegration(final YkiOperation operation, final Map<String, String> targetFields) {
+    final Target.Builder target = new Target.Builder();
+    targetFields.forEach(target::setField);
+    AuditUtil.getIntegrationName().ifPresent(name -> target.setField("client", name));
+    audit.log(AuditUtil.getIntegrationUser(), operation, target.build(), Changes.EMPTY);
   }
 
   private void log(final YkiOperation operation, final Target target, final Changes changes) {

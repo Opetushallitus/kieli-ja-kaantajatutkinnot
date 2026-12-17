@@ -6,6 +6,7 @@
         "close": "Close",
         "confirm": "Cancel registration",
         "descriptionNotPaid1": "If you meet the conditions for free YKI tests, you can register for the advanced level YKI test in Finnish or Swedish free of charge a total of three (3) times. If you cancel this registration, one free test is not used.",
+        "descriptionNotPaidFreeOnce": "You have the right to register for one (1) YKI test free of charge. If you cancel this registration, you will get your free registration back.",
         "descriptionNotPaid2": "If you cancel your registration, you cannot restore it. You will need to register again if you want to take the YKI test.",
         "descriptionPaid": {
           "alreadyPaid": "If you have already paid the test fee, you can cancel your registration, <strong>but you will not automatically receive a refund</strong>.",
@@ -344,6 +345,10 @@
             }
           },
           "finnishSSN": "Do you have a Finnish personal identity code? *",
+          "freeOnce": {
+            "description": "You have the right to register for one (1) YKI test free of charge.",
+            "otherPartialExam": "If you register for the other subtest on this test day with this organiser, that registration is also free of charge."
+          },
           "instructionLanguage": "In which language do you wish to read the instructions of the tasks? *",
           "labels": {
             "address": "Street address",
@@ -401,6 +406,9 @@
             "item7LinkText": "the Finnish National Agency for Education’s website.",
             "item8": "If you cannot take the test and cancel your registration for a reason other than illness, you will not receive a refund of the test fee (Act on National Certificates of Language Proficiency 964/2004, section 11).",
             "item8Free": "If you do not take the test and do not cancel your registration, you will lose one free registration.",
+            "item8FreeOnce": "If you do not take the test and do not cancel your registration, you will lose your free registration.",
+            "itemFreeNoOtherPartialExams": "You cannot register free of charge for subtests on other test days or with other organisers.",
+            "itemFreeOtherPartialExam": "You can still register free of charge for: {{date}} {{languageAndLevel}}, {{partialExam}}, {{organizer}}",
             "label": "I accept the terms and conditions for registration and payment *",
             "labelFree": "I agree to the terms and conditions for registration *",
             "link": "https://www.oph.fi/en/education-and-qualifications/registering-yki-test#anchor-terms-and-conditions-for-test-registration-and-payment-",
@@ -417,6 +425,12 @@
               "queued": {
                 "part1": "Once you have submitted your registration form, you will receive an email confirming that you have been added to the waiting list.",
                 "part2": "If you receive a place in the YKI test from the waiting list, your registration will be confirmed. A confirmed registration reduces the number of times that you can register for free by one."
+              }
+            },
+            "freeOnce": {
+              "description": "Once you submit your registration form, your registration will be confirmed. A confirmed registration uses up your free registration.",
+              "queued": {
+                "part2": "If you receive a place in the YKI test from the waiting list, your registration will be confirmed. A confirmed registration uses up your free registration."
               }
             },
             "queued": {

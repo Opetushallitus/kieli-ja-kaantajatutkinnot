@@ -6,6 +6,7 @@
         "close": "Stäng",
         "confirm": "Annullera anmälan",
         "descriptionNotPaid1": "Om du uppfyller villkoren för avgiftsfri YKI-testet kan du utan kostnad anmäla dig till totalt tre (3) examenstillfällen i finska eller svenska på högsta nivå. Om du annullerar denna anmälan används inte ett avgiftsfritt examenstillfälle.",
+        "descriptionNotPaidFreeOnce": "Du har rätt att anmäla dig avgiftsfritt till ett (1) YKI-test. Om du annullerar denna anmälan får du tillbaka din avgiftsfria anmälan.",
         "descriptionNotPaid2": "Om du annullerar din anmälan kan du inte återställa den. Du måste anmäla dig på nytt om du vill delta i YKI-testet.",
         "descriptionPaid": {
           "alreadyPaid": "Om du redan har betalat examensavgiften, kan du annullera din anmälan, <strong>men du får inte automatiskt tillbaka examensavgiften</strong>.",
@@ -344,6 +345,10 @@
             }
           },
           "finnishSSN": "Har du en finsk personbeteckning? *",
+          "freeOnce": {
+            "description": "Du har rätt att anmäla dig avgiftsfritt till ett (1) YKI-test.",
+            "otherPartialExam": "Om du anmäler dig till det andra delprovet på samma provdag hos samma anordnare är även den anmälan avgiftsfri."
+          },
           "instructionLanguage": "På vilket språk vill du ha anvisningarna för uppgifterna? *",
           "labels": {
             "address": "Gatuadress",
@@ -401,6 +406,9 @@
             "item7LinkText": "Utbildningsstyrelsens webbplats.",
             "item8": "Om du inte kan delta och avbokar din anmälan av någon annan orsak än sjukdom, får du inte tillbaka examensavgiften (Lag om allmänna språkexamina 964/2004, 11 §).",
             "item8Free": "Om du inte deltar i testet och inte annullerar din anmälan förlorar du en avgiftsfri anmälan.",
+            "item8FreeOnce": "Om du inte deltar i testet och inte annullerar din anmälan förlorar du din avgiftsfria anmälan.",
+            "itemFreeNoOtherPartialExams": "Du kan inte anmäla dig avgiftsfritt till delprov på andra provdagar eller hos andra anordnare.",
+            "itemFreeOtherPartialExam": "Du kan ännu anmäla dig avgiftsfritt till: {{date}} {{languageAndLevel}}, {{partialExam}}, {{organizer}}",
             "label": "Jag godkänner villkoren för anmälan och betalning *",
             "labelFree": "Jag godkänner anmälningsvillkoren *",
             "link": "https://www.oph.fi/sv/utbildning-och-examina/anmalan-till-yki-test#anchor-villkor-for-anmalan-och-betalning-av-examensavgift",
@@ -417,6 +425,12 @@
               "queued": {
                 "part1": "När du har skickat anmälningsblanketten får du en e-postbekräftelse om att du anmält dig till en köplats.",
                 "part2": "Om du får en plats i kön bekräftas din anmälan. När din anmälan har bekräftats har du använt ett avgiftsfritt examenstillfälle."
+              }
+            },
+            "freeOnce": {
+              "description": "När du har skickat anmälningsblanketten bekräftas din anmälan. När din anmälan har bekräftats har du använt din avgiftsfria anmälan.",
+              "queued": {
+                "part2": "Om du får en plats i kön bekräftas din anmälan. När din anmälan har bekräftats har du använt din avgiftsfria anmälan."
               }
             },
             "queued": {

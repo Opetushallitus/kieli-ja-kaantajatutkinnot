@@ -4,6 +4,9 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 import fi.oph.yki.api.dto.oauth2.EvaluationStatesDTO;
 import fi.oph.yki.api.dto.oauth2.EvaluationStatesResponseDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusesDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusesResponseDTO;
+import fi.oph.yki.service.IntegrationAssistanceService;
 import fi.oph.yki.service.RegistrationService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
@@ -29,6 +32,9 @@ public class OAuth2RegistrationController {
   @Resource
   private RegistrationService registrationService;
 
+  @Resource
+  private IntegrationAssistanceService integrationAssistanceService;
+
   @GetMapping(path = "/health")
   @Operation(tags = TAG_REGISTRATION, summary = "Test connection")
   @ResponseStatus(HttpStatus.OK)
@@ -47,5 +53,16 @@ public class OAuth2RegistrationController {
   @Operation(tags = TAG_REGISTRATION, summary = "Upsert states of evaluation for registrations")
   public EvaluationStatesResponseDTO upsertEvaluationStates(@RequestBody @Valid final EvaluationStatesDTO dto) {
     return registrationService.upsertRegistrationEvaluationStates(dto);
+  }
+
+  @PostMapping(path = "/integration-assistance")
+  @Operation(
+    tags = TAG_REGISTRATION,
+    summary = "Tell for each result whether its exam session was free because of integration assistance"
+  )
+  public IntegrationAssistanceStatusesResponseDTO getIntegrationAssistanceStatuses(
+    @RequestBody @Valid final IntegrationAssistanceStatusesDTO dto
+  ) {
+    return integrationAssistanceService.getIntegrationAssistanceStatuses(dto);
   }
 }

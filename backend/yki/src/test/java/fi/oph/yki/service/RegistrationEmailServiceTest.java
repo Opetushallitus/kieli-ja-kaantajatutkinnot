@@ -17,6 +17,7 @@ import fi.oph.yki.model.Participant;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.ExamSessionType;
+import fi.oph.yki.model.type.FreeRegistrationSource;
 import fi.oph.yki.model.type.LoginLinkType;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.repository.EmailRepository;
@@ -222,6 +223,31 @@ class RegistrationEmailServiceTest {
       email.getBody().contains(environment.getRequiredProperty("app.base-url.public") + "/auth/?toUserPortal=true")
     );
     assertEquals(0, loginLinkRepository.count());
+    assertTrue(
+      email
+        .getBody()
+        .contains(LocalisationUtil.translate(LocalisationUtil.LOCALE_SV, "email.free_registration.content.line1.part2"))
+    );
+  }
+
+  @Test
+  public void testSendLiftedFromQueueForFreeEmailForIntegrationAssistance() {
+    final Registration registration = buildLiftedRegistration(true, true, "fi");
+    registration.getFreeRegistration().setSource(FreeRegistrationSource.OTHER);
+
+    registrationEmailService.sendLiftedFromQueueForFreeEmail(registration);
+
+    final String body = emailRepository.findAll().get(0).getBody();
+    assertTrue(
+      body.contains(
+        LocalisationUtil.translate(LocalisationUtil.LOCALE_FI, "email.free_registration.content.line1.part1")
+      )
+    );
+    assertFalse(
+      body.contains(
+        LocalisationUtil.translate(LocalisationUtil.LOCALE_FI, "email.free_registration.content.line1.part2")
+      )
+    );
   }
 
   @Test

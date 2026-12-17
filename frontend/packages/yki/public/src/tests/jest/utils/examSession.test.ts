@@ -20,6 +20,24 @@ const expectEffectiveRegistrationDetails = (
 };
 
 describe('ExamSessionUtils', () => {
+  describe('getOtherPartialExamType', () => {
+    it.each([
+      ['READ', 'SPEAK'],
+      ['SPEAK', 'READ'],
+      ['LISTEN', 'WRITE'],
+      ['WRITE', 'LISTEN'],
+    ] as const)('returns the other partial exam of %s', (type, expected) => {
+      expect(ExamSessionUtils.getOtherPartialExamType(type)).toBe(expected);
+    });
+
+    it.each(['ALL_PARTS', undefined] as const)(
+      'returns nothing for %s',
+      (type) => {
+        expect(ExamSessionUtils.getOtherPartialExamType(type)).toBeUndefined();
+      },
+    );
+  });
+
   describe('isDigitalTest', () => {
     it.each([4390, 4415, 4279, 4580, 4568, 4263, 4581])(
       'includes pilot exam session %i before the 2027 rollout',

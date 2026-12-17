@@ -19,6 +19,7 @@ import { RegistrationDetails } from 'components/userDetails/RegistrationDetails'
 import { RegistrationState } from 'components/userDetails/RegistrationState';
 import { useCommonTranslation, usePublicTranslation } from 'configs/i18n';
 import { useAppDispatch, useAppSelector } from 'configs/redux';
+import { ExamLevel } from 'enums/app';
 import { PersonRegistrations } from 'interfaces/userDetails';
 import {
   cancelUserRegistration,
@@ -136,7 +137,11 @@ export const CancelRegistrationModal = ({
           </div>
           {registrationToCancel.isFreeRegistration && (
             <div className="rows gapped">
-              <Text>{t('descriptionNotPaid1')}</Text>
+              <Text>
+                {registrationToCancel.examLevel === ExamLevel.KESKI
+                  ? t('descriptionNotPaidFreeOnce')
+                  : t('descriptionNotPaid1')}
+              </Text>
               <Text>{t('descriptionNotPaid2')}</Text>
             </div>
           )}

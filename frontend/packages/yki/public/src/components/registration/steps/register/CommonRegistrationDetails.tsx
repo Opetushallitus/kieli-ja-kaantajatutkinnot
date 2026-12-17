@@ -10,10 +10,15 @@ import { ChangeEvent, useEffect } from 'react';
 import { Trans } from 'react-i18next';
 import { APIResponseStatus, Color } from 'shared/enums';
 import { useWindowProperties } from 'shared/hooks';
+import { DateUtils } from 'shared/utils';
 
 import { ExamFee } from 'components/registration/steps/register/ExamFee';
 import { H2, H3, Label, Text } from 'components/Text';
-import { useCommonTranslation, usePublicTranslation } from 'configs/i18n';
+import {
+  getCurrentLang,
+  useCommonTranslation,
+  usePublicTranslation,
+} from 'configs/i18n';
 import { useAppDispatch, useAppSelector } from 'configs/redux';
 import {
   CertificateLanguage,
@@ -21,6 +26,7 @@ import {
   ExamLevel,
   InstructionLanguage,
 } from 'enums/app';
+import { useIntegrationAssistance } from 'hooks/useIntegrationAssistance';
 import { usePublicRegistrationErrors } from 'hooks/usePublicRegistrationErrors';
 import { ExamSession } from 'interfaces/examSessions';
 import {
@@ -29,10 +35,12 @@ import {
 } from 'interfaces/publicRegistration';
 import { getKoskiEducations } from 'redux/reducers/publicEducation';
 import { setPublicFreeRegistration } from 'redux/reducers/publicFreeRegistration';
+import { checkIntegrationAssistance } from 'redux/reducers/publicIntegrationAssistance';
 import { updatePublicRegistration } from 'redux/reducers/registration';
 import { examSessionSelector } from 'redux/selectors/examSession';
 import { publicEducationSelector } from 'redux/selectors/publicEducation';
 import { publicFreeRegistrationSelector } from 'redux/selectors/publicFreeRegistration';
+import { publicIntegrationAssistanceSelector } from 'redux/selectors/publicIntegrationAssistance';
 import { registrationSelector } from 'redux/selectors/registration';
 import { sessionSelector } from 'redux/selectors/session';
 import { ExamSessionUtils } from 'utils/examSession';
@@ -41,6 +49,44 @@ const ErrorLabelStyles = {
   '&.Mui-error .MuiFormControlLabel-label': {
     color: 'error.main',
   },
+};
+
+const FreeOtherPartialExamTerms = ({
+  examSession,
+}: {
+  examSession: ExamSession;
+}) => {
+  const { t } = usePublicTranslation({
+    keyPrefix: 'yki.component.registration.registrationDetails',
+  });
+  const { isFirstPartialExam, otherPartialExamType } =
+    useIntegrationAssistance();
+
+  if (!isFirstPartialExam) {
+    return null;
+  }
+
+  return (
+    <>
+      <li>
+        {t('termsAndConditions.itemFreeOtherPartialExam', {
+          date: DateUtils.formatOptionalDate(examSession.session_date, 'l'),
+          languageAndLevel: ExamSessionUtils.languageAndLevelText(examSession),
+          partialExam: ExamSessionUtils.getPartialExamTypeText(
+            examSession.type,
+            otherPartialExamType,
+          )?.toLocaleLowerCase(),
+          organizer: ExamSessionUtils.getLocationInfo(
+            examSession,
+            getCurrentLang(),
+          ).name,
+          // React escapes the text, so an organizer name such as "A & B" is shown as it is.
+          interpolation: { escapeValue: false },
+        })}
+      </li>
+      <li>{t('termsAndConditions.itemFreeNoOtherPartialExams')}</li>
+    </>
+  );
 };
 
 export const CommonRegistrationDetails = () => {
@@ -57,6 +103,7 @@ export const CommonRegistrationDetails = () => {
   const { basis, attemptsUsed, isFree } = useAppSelector(
     publicFreeRegistrationSelector,
   );
+  const { isFree: isIntegrationAssistanceFree } = useIntegrationAssistance();
   const { showErrors, registration } = useAppSelector(registrationSelector);
   const examSession = useAppSelector(examSessionSelector)
     .examSession as ExamSession;
@@ -88,6 +135,15 @@ export const CommonRegistrationDetails = () => {
     loggedInSession,
   );
   const showExamFeeSection = shouldGetKoskiEducations;
+  const shouldCheckIntegrationAssistance =
+    ExamSessionUtils.integrationAssistancePossible(
+      examSession,
+      loggedInSession,
+    );
+  const {
+    status: integrationAssistanceStatus,
+    registrationId: integrationAssistanceRegistrationId,
+  } = useAppSelector(publicIntegrationAssistanceSelector);
   useEffect(() => {
     if (hideInstructionLanguageSelection) {
       const instructionLanguage =
@@ -122,6 +178,23 @@ export const CommonRegistrationDetails = () => {
     publicEducationStatus,
     basis?.source,
     attemptsUsed,
+  ]);
+
+  useEffect(() => {
+    if (
+      shouldCheckIntegrationAssistance &&
+      registration.id &&
+      (integrationAssistanceStatus === APIResponseStatus.NotStarted ||
+        integrationAssistanceRegistrationId !== registration.id)
+    ) {
+      dispatch(checkIntegrationAssistance(registration.id));
+    }
+  }, [
+    dispatch,
+    shouldCheckIntegrationAssistance,
+    registration.id,
+    integrationAssistanceStatus,
+    integrationAssistanceRegistrationId,
   ]);
 
   const getRegistrationErrors = usePublicRegistrationErrors(true);
@@ -241,7 +314,12 @@ export const CommonRegistrationDetails = () => {
             {isFree === 'YES' ? (
               <>
                 <li>{t('termsAndConditions.item7Free')}</li>
-                <li>{t('termsAndConditions.item8Free')}</li>
+                <li>
+                  {isIntegrationAssistanceFree
+                    ? t('termsAndConditions.item8FreeOnce')
+                    : t('termsAndConditions.item8Free')}
+                </li>
+                <FreeOtherPartialExamTerms examSession={examSession} />
               </>
             ) : (
               <>

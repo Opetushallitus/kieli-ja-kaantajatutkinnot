@@ -186,7 +186,10 @@ public class WebSecurityConfig {
         auth
           .requestMatchers("/v2/api/oauth2/registration/admin")
           .hasRole(Constants.APP_ADMIN_ROLE)
-          .requestMatchers("/v2/api/oauth2/registration/evaluation")
+          .requestMatchers(
+            "/v2/api/oauth2/registration/evaluation",
+            "/v2/api/oauth2/registration/integration-assistance"
+          )
           .hasRole(Constants.APP_EVALUATION_UPDATER_ROLE)
           .anyRequest()
           .authenticated()
