@@ -121,6 +121,7 @@ public class PublicLoginController {
         final Person person = personService.createOrUpdatePerson(initialPersonDTO.withPersonOid(personOid.get()));
         publicRegistrationService.updateRegistrationPerson(registrationId, identity, person);
         publicIdentityService.updatePerson(identity, person);
+        publicIdentityService.setIdentityToSession(session, identity);
       }
     }
 

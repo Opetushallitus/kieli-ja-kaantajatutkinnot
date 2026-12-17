@@ -199,6 +199,29 @@ class PublicLoginControllerTest {
   }
 
   @Test
+  public void testSuomiFiLoginReplacesEarlierLoginDetailsInSession() throws Exception {
+    identityInRepository();
+    when(personService.createOrUpdatePerson(any())).thenReturn(new Person());
+    final MockHttpSession session = identitySession();
+    session.setAttribute("isPaymentLinkLogin", Boolean.TRUE);
+    session.setAttribute("identityEmail", "testi@foo.bar");
+
+    mockMvc
+      .perform(
+        get(SUOMI_FI_SUCCESS_URL)
+          .session(session)
+          .with(
+            authentication(casToken(Map.of("personOid", "1.2.246.562.24.1", "firstName", "Testi", "sn", "Henkilö")))
+          )
+      )
+      .andExpect(status().is3xxRedirection());
+
+    assertEquals(3L, session.getAttribute("identityId"));
+    assertNull(session.getAttribute("isPaymentLinkLogin"));
+    assertNull(session.getAttribute("identityEmail"));
+  }
+
+  @Test
   public void testSuomiFiLoginWithoutPersonOidFindsOrCreatesOnrPerson() throws Exception {
     final Identity identity = identityInRepository();
     final Person person = new Person();
