@@ -6,6 +6,7 @@
         "close": "Sulje",
         "confirm": "Peru ilmoittautuminen",
         "descriptionNotPaid1": "Jos täytät maksuttoman YKI-testin ehdot, voit ilmoittautua maksuttomasti suomen tai ruotsin kielen ylimmän tason YKI-testiin yhteensä kolme (3) kertaa. Jos perut tämän ilmoittautumisen, saat maksuttoman kerran takaisin.",
+        "descriptionNotPaidFreeOnce": "Sinulla on oikeus ilmoittautua maksutta yhteen (1) YKI-testiin. Jos perut tämän ilmoittautumisen, saat maksuttoman ilmoittautumisen takaisin.",
         "descriptionNotPaid2": "Jos perut ilmoittautumisen, et voi palauttaa sitä. Sinun täytyy ilmoittautua uudelleen, jos haluat osallistua YKI-testiin.",
         "descriptionPaid": {
           "alreadyPaid": "Jos olet jo maksanut tutkintomaksun, voit perua ilmoittautumisen, <strong>mutta et saa tutkintomaksua takaisin automaattisesti.</strong>",
@@ -405,6 +406,7 @@
             "item7LinkText": "Opetushallituksen verkkosivuilta.",
             "item8": "Jos et voi osallistua ja perut ilmoittautumisen muun syyn kuin sairastumisen takia, et saa tutkintomaksua takaisin (laki yleisistä kielitutkinnoista 964/2004, §11).",
             "item8Free": "Jos et osallistu testiin ja et peru ilmoittautumista, menetät yhden maksuttoman ilmoittautumisen.",
+            "item8FreeOnce": "Jos et osallistu testiin ja et peru ilmoittautumista, menetät maksuttoman ilmoittautumisen.",
             "itemFreeNoOtherPartialExams": "Et voi ilmoittautua muiden tutkintopäivien tai muiden järjestäjien osakokeisiin maksutta.",
             "itemFreeOtherPartialExam": "Voit ilmoittautua maksutta vielä: {{date}} {{languageAndLevel}}, {{partialExam}}, {{organizer}}",
             "label": "Hyväksyn ilmoittautumisen ja maksun ehdot *",
@@ -423,6 +425,12 @@
               "queued": {
                 "part1": "Kun olet lähettänyt ilmoittautumislomakkeen, saat sähköpostiisi vahvistuksen siitä, että olet ilmoittautunut jonoon.",
                 "part2": "Jos saat paikan jonosta, ilmoittautumisesi vahvistetaan. Vahvistettu ilmoittautuminen kuluttaa yhden maksuttoman ilmoittautumisen."
+              }
+            },
+            "freeOnce": {
+              "description": "Kun olet lähettänyt ilmoittautumislomakkeen, ilmoittautumisesi vahvistetaan. Vahvistettu ilmoittautuminen kuluttaa maksuttoman ilmoittautumisen.",
+              "queued": {
+                "part2": "Jos saat paikan jonosta, ilmoittautumisesi vahvistetaan. Vahvistettu ilmoittautuminen kuluttaa maksuttoman ilmoittautumisen."
               }
             },
             "queued": {

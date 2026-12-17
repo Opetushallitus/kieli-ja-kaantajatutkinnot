@@ -103,6 +103,7 @@ export const CommonRegistrationDetails = () => {
   const { basis, attemptsUsed, isFree } = useAppSelector(
     publicFreeRegistrationSelector,
   );
+  const { isFree: isIntegrationAssistanceFree } = useIntegrationAssistance();
   const { showErrors, registration } = useAppSelector(registrationSelector);
   const examSession = useAppSelector(examSessionSelector)
     .examSession as ExamSession;
@@ -313,7 +314,11 @@ export const CommonRegistrationDetails = () => {
             {isFree === 'YES' ? (
               <>
                 <li>{t('termsAndConditions.item7Free')}</li>
-                <li>{t('termsAndConditions.item8Free')}</li>
+                <li>
+                  {isIntegrationAssistanceFree
+                    ? t('termsAndConditions.item8FreeOnce')
+                    : t('termsAndConditions.item8Free')}
+                </li>
                 <FreeOtherPartialExamTerms examSession={examSession} />
               </>
             ) : (
