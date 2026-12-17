@@ -6,6 +6,7 @@ import fi.oph.yki.model.ExamSession;
 import fi.oph.yki.model.ExamSessionLocation;
 import fi.oph.yki.model.Participant;
 import fi.oph.yki.model.Registration;
+import fi.oph.yki.model.type.FreeRegistrationSource;
 import fi.oph.yki.repository.RegistrationRepository;
 import fi.oph.yki.service.email.EmailData;
 import fi.oph.yki.service.email.EmailService;
@@ -114,6 +115,7 @@ public class RegistrationEmailService {
     params.put("extra_information", location != null ? location.getExtraInformation() : null);
     params.put("contact_info", contactInfo(examSession));
     params.put("login_url", staticUserPortalLink());
+    params.put("is_integration_assistance", isIntegrationAssistance(registration));
 
     saveExamEmail(
       registration,
@@ -122,6 +124,17 @@ public class RegistrationEmailService {
       "free_registration_from_queue",
       params,
       locale
+    );
+  }
+
+  /**
+   * A free keskitaso registration for a kotoutumistuki recipient. It is not based on studies, so
+   * the free registration emails leave out the sentence about a certificate of studies.
+   */
+  private static boolean isIntegrationAssistance(final Registration registration) {
+    return (
+      registration.getFreeRegistration() != null &&
+      registration.getFreeRegistration().getSource() == FreeRegistrationSource.OTHER
     );
   }
 

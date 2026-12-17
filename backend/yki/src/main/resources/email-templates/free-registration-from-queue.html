@@ -6,7 +6,7 @@
       <td style="padding-left: 20px;">
         <span th:text="#{email.free_registration_from_queue.content.line1}"></span>
         <b th:text="#{email.free_registration.content.line1.part1}"></b>
-        <span th:text="#{email.free_registration.content.line1.part2}"></span>
+        <span th:unless="${is_integration_assistance}" th:text="#{email.free_registration.content.line1.part2}"></span>
         <span th:text="#{email.free_registration.content.line1.part3}"></span>:
       </td>
     </tr>
