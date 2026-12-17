@@ -23,16 +23,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class ClerkPaymentReportService {
+
+  private static final Logger LOG = LoggerFactory.getLogger(ClerkPaymentReportService.class);
 
   private record PersonInExamSession(String personOid, Long examSessionId) {}
 
@@ -55,6 +60,8 @@ public class ClerkPaymentReportService {
 
   @Transactional(readOnly = true)
   public ClerkPaymentReportDTO getPaymentReport(final ClerkPaymentReportRequestDTO request, final Long examSessionId) {
+    final long startedAt = System.nanoTime();
+    LOG.info("Loading payment report from {} to {}", request.from(), request.to());
     final String[] organizers = request.organizers() == null || request.organizers().isEmpty()
       ? null
       : request.organizers().toArray(String[]::new);
@@ -64,6 +71,11 @@ public class ClerkPaymentReportService {
       request.to(),
       organizers,
       examSessionId
+    );
+    LOG.info(
+      "Loaded {} payment report source rows in {}s",
+      rows.size(),
+      TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt) / 1000.0
     );
     final Map<Long, BigDecimal> compensations = organizerCompensationService.getCompensations(
       distinctRegistrations(rows)
@@ -96,11 +108,17 @@ public class ClerkPaymentReportService {
       )
       .toList();
 
-    return ClerkPaymentReportDTO
+    final ClerkPaymentReportDTO report = ClerkPaymentReportDTO
       .builder()
       .rows(reportRows)
       .organizerSummaries(toOrganizerSummaries(rows, organizerNames, compensations))
       .build();
+    LOG.info(
+      "Prepared {} payment report rows in {}s",
+      reportRows.size(),
+      TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt) / 1000.0
+    );
+    return report;
   }
 
   private ClerkPaymentReportRowDTO toRowDTO(

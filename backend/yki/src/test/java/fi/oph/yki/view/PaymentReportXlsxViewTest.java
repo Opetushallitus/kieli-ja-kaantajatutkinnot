@@ -1,13 +1,20 @@
 package fi.oph.yki.view;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportOrganizerSummaryDTO;
 import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRowDTO;
 import fi.oph.yki.model.type.RegistrationState;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,12 +22,58 @@ import java.util.Locale;
 import java.util.Map;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.util.DefaultTempFileCreationStrategy;
+import org.apache.poi.util.TempFile;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 class PaymentReportXlsxViewTest {
+
+  @TempDir
+  private Path temporaryFiles;
+
+  @BeforeEach
+  void useIsolatedTemporaryDirectory() {
+    TempFile.setThreadLocalTempFileCreationStrategy(new DefaultTempFileCreationStrategy(temporaryFiles.toFile()));
+  }
+
+  @AfterEach
+  void removesTemporaryFiles() throws IOException {
+    TempFile.setThreadLocalTempFileCreationStrategy(null);
+    try (final var files = Files.list(temporaryFiles)) {
+      assertEquals(List.of(), files.toList());
+    }
+  }
+
+  @Test
+  void removesTemporaryFilesWhenBuildingWorkbookFails() {
+    final var report = reportWithState(RegistrationState.STARTED);
+    final var view = new PaymentReportXlsxView(report, LocalDate.now(), LocalDate.now(), true);
+
+    assertThrows(
+      IllegalArgumentException.class,
+      () -> view.render(Map.of(), new MockHttpServletRequest(), new MockHttpServletResponse())
+    );
+  }
+
+  @Test
+  void removesTemporaryFilesWhenResponseFails() throws Exception {
+    final var response = mock(HttpServletResponse.class);
+    when(response.getOutputStream()).thenThrow(new IOException("Client disconnected"));
+    final var view = new PaymentReportXlsxView(
+      reportWithState(RegistrationState.COMPLETED),
+      LocalDate.now(),
+      LocalDate.now(),
+      true
+    );
+
+    assertThrows(IOException.class, () -> view.render(Map.of(), new MockHttpServletRequest(), response));
+  }
 
   @Test
   void exportedWorkbookHasRegistrationsAndOrganizerSummariesOnSeparateSheets() throws Exception {
@@ -198,6 +251,22 @@ class PaymentReportXlsxViewTest {
       assertEquals(100, sheet.getRow(2).getCell(15).getNumericCellValue());
       assertEquals(3, workbook.getSheet("Laskutusoikeus").getRow(0).getLastCellNum());
     }
+  }
+
+  private static ClerkPaymentReportDTO reportWithState(final RegistrationState state) {
+    return ClerkPaymentReportDTO
+      .builder()
+      .rows(
+        List.of(
+          ClerkPaymentReportRowDTO
+            .builder()
+            .registrationStates(List.of(state))
+            .organizerCompensation(BigDecimal.ZERO)
+            .build()
+        )
+      )
+      .organizerSummaries(List.of())
+      .build();
   }
 
   private static List<String> cellTexts(final Row row) {
