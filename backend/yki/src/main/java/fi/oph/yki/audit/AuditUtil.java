@@ -126,6 +126,41 @@ public class AuditUtil {
       });
   }
 
+  /**
+   * An integration authenticated with OAuth2. Its name is an OID only when the client is a
+   * service user, so the user is recorded without an OID otherwise. Integration requests are
+   * stateless, so no session is created.
+   */
+  public static User getIntegrationUser() {
+    final RequestAttributes requestAttributes = RequestContextHolder.getRequestAttributes();
+
+    if (requestAttributes instanceof ServletRequestAttributes servletRequestAttributes) {
+      final HttpServletRequest request = servletRequestAttributes.getRequest();
+      final InetAddress inetAddress = getInetAddress(request);
+      final String userAgent = request.getHeader("User-Agent");
+      return getIntegrationName()
+        .flatMap(AuditUtil::toOptionalOid)
+        .map(oid -> new User(oid, inetAddress, null, userAgent))
+        .orElseGet(() -> new User(inetAddress, null, userAgent));
+    }
+    return getUserOnlyWithIp();
+  }
+
+  public static Optional<String> getIntegrationName() {
+    return Optional
+      .ofNullable(SecurityContextHolder.getContext().getAuthentication())
+      .filter(Authentication::isAuthenticated)
+      .map(Authentication::getName);
+  }
+
+  private static Optional<Oid> toOptionalOid(final String oid) {
+    try {
+      return Optional.of(new Oid(oid));
+    } catch (GSSException e) {
+      return Optional.empty();
+    }
+  }
+
   public static User getUserOnlyWithIp() {
     return new User(getIp(), null, null);
   }
