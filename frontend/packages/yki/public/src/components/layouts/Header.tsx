@@ -1,7 +1,8 @@
 import { AppBar, Toolbar } from '@mui/material';
+import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { CookieBanner } from 'shared/components';
-import { AppLanguage } from 'shared/enums';
+import { APIResponseStatus, AppLanguage } from 'shared/enums';
 import { useWindowProperties } from 'shared/hooks';
 import { LangSelector, SkipLink } from 'shared/ods-components';
 
@@ -17,22 +18,44 @@ import {
   useCommonTranslation,
   usePublicTranslation,
 } from 'configs/i18n';
-import { useAppSelector } from 'configs/redux';
+import { useAppDispatch, useAppSelector } from 'configs/redux';
 import { AppRoutes } from 'enums/app';
+import { loadSessionV2 } from 'redux/reducers/sessionV2';
 import {
   featureFlagsLoadedSelector,
   isV2EnabledSelector,
 } from 'redux/selectors/featureFlags';
+import { sessionV2Selector } from 'redux/selectors/sessionV2';
 
+/**
+ * When V2 is on, a user logged in on the Java backend gets the V2 header.
+ * Otherwise the legacy header shows the legacy session, if there is one.
+ */
 const SessionState = () => {
+  const dispatch = useAppDispatch();
   const isFeatureFlagsLoaded = useAppSelector(featureFlagsLoadedSelector);
   const isV2Enabled = useAppSelector(isV2EnabledSelector);
+  const { status: sessionV2Status, user: sessionV2User } =
+    useAppSelector(sessionV2Selector);
+  const isSessionV2Loaded =
+    sessionV2Status === APIResponseStatus.Success ||
+    sessionV2Status === APIResponseStatus.Error;
 
-  if (!isFeatureFlagsLoaded) {
+  useEffect(() => {
+    if (isV2Enabled && sessionV2Status === APIResponseStatus.NotStarted) {
+      dispatch(loadSessionV2());
+    }
+  }, [dispatch, isV2Enabled, sessionV2Status]);
+
+  if (!isFeatureFlagsLoaded || (isV2Enabled && !isSessionV2Loaded)) {
     return null;
   }
 
-  return isV2Enabled ? <SessionStateHeaderV2 /> : <SessionStateHeader />;
+  return isV2Enabled && sessionV2User ? (
+    <SessionStateHeaderV2 />
+  ) : (
+    <SessionStateHeader />
+  );
 };
 
 export const Header = (): JSX.Element => {

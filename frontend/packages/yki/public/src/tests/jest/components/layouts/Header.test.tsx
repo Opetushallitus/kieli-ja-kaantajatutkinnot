@@ -7,7 +7,7 @@ import {
 } from 'interfaces/session';
 import { storeFeatureFlags } from 'redux/reducers/featureFlags';
 import { acceptSession } from 'redux/reducers/session';
-import { acceptSessionV2 } from 'redux/reducers/sessionV2';
+import { acceptSessionV2, loadSessionV2 } from 'redux/reducers/sessionV2';
 import { acceptUserOpenRegistrations } from 'redux/reducers/userOpenRegistrations';
 import { setupStore } from 'redux/store';
 import { DefaultProviders } from 'tests/jest/utils/DefaultProviders';
@@ -94,11 +94,44 @@ describe('Header', () => {
       expect(screen.getByText('testi@foo.bar')).toBeInTheDocument();
     });
 
-    it('should not show the legacy session', () => {
+    it('should show the legacy session when the user is not logged in on V2', () => {
       const store = setupStore();
       store.dispatch(storeFeatureFlags({ v2: true }));
       store.dispatch(acceptSession(suomiFiAuthenticatedUser));
       store.dispatch(acceptSessionV2({ user: null }));
+      store.dispatch(acceptUserOpenRegistrations(openRegistrationsResponse));
+      const { container } = renderHeader(store);
+
+      expect(screen.getByText('Susanna Uusivälimerkki')).toBeInTheDocument();
+      expect(
+        container.querySelector(
+          'a[href="/yki/ilmoittautuminen/tutkintotilaisuus/1/999"]',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('should prefer the V2 session over the legacy session', () => {
+      const store = setupStore();
+      store.dispatch(storeFeatureFlags({ v2: true }));
+      store.dispatch(acceptSession(suomiFiAuthenticatedUser));
+      store.dispatch(
+        acceptSessionV2({
+          user: { auth_method: 'EMAIL', email: 'testi@foo.bar' },
+        }),
+      );
+      renderHeader(store);
+
+      expect(screen.getByText('testi@foo.bar')).toBeInTheDocument();
+      expect(
+        screen.queryByText('Susanna Uusivälimerkki'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('should not show any session before the V2 session is loaded', () => {
+      const store = setupStore();
+      store.dispatch(storeFeatureFlags({ v2: true }));
+      store.dispatch(acceptSession(suomiFiAuthenticatedUser));
+      store.dispatch(loadSessionV2());
       renderHeader(store);
 
       expect(

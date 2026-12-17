@@ -7,7 +7,6 @@ import { useAppDispatch, useAppSelector } from 'configs/redux';
 import { APIEndpoints } from 'enums/api';
 import { RegistrationRoutes } from 'features/registration/routes';
 import { SessionV2User } from 'interfaces/session';
-import { loadSessionV2 } from 'redux/reducers/sessionV2';
 import { loadUserOpenRegistrations } from 'redux/reducers/userOpenRegistrations';
 import { sessionV2Selector } from 'redux/selectors/sessionV2';
 import { userOpenRegistrationsSelector } from 'redux/selectors/userOpenRegistrations';
@@ -22,12 +21,12 @@ const getUserName = (user: SessionV2User): string => {
 };
 
 /**
- * The session header when V2 is on: the session, open registrations and logout come from the Java backend.
+ * The session header of a user logged in on the Java backend: the session, open registrations and logout come from there.
  */
 export const SessionStateHeaderV2: FC = () => {
   const location = useLocation();
   const dispatch = useAppDispatch();
-  const { status: sessionStatus, user } = useAppSelector(sessionV2Selector);
+  const { user } = useAppSelector(sessionV2Selector);
   const { openRegistrations, status: openRegistrationsStatus } = useAppSelector(
     userOpenRegistrationsSelector,
   );
@@ -41,12 +40,6 @@ export const SessionStateHeaderV2: FC = () => {
     0;
   const exampleOpenRegistration =
     notOnRegistrationPage && openRegistrations && openRegistrations[0];
-
-  useEffect(() => {
-    if (sessionStatus === APIResponseStatus.NotStarted) {
-      dispatch(loadSessionV2());
-    }
-  }, [dispatch, sessionStatus]);
 
   useEffect(() => {
     const needsUserOpenRegistrations =

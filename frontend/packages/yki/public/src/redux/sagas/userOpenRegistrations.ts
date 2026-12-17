@@ -8,20 +8,23 @@ import {
   UserOpenRegistration,
   UserOpenRegistrationsResponse,
 } from 'interfaces/publicRegistration';
+import { SessionV2State } from 'redux/reducers/sessionV2';
 import {
   acceptUserOpenRegistrations,
   loadUserOpenRegistrations,
   rejectUserOpenRegistrations,
   resetUserOpenRegistrations,
 } from 'redux/reducers/userOpenRegistrations';
-import { isV2EnabledSelector } from 'redux/selectors/featureFlags';
+import { sessionV2Selector } from 'redux/selectors/sessionV2';
 
 function* loadUserOpenRegistrationsSaga() {
   try {
-    const isV2Enabled: boolean = yield select(isV2EnabledSelector);
+    // Same choice as the session header: the Java backend when the user is logged in there
+    const { user: sessionV2User }: SessionV2State =
+      yield select(sessionV2Selector);
     const response: AxiosResponse<UserOpenRegistrationsResponse> = yield call(
       axiosInstance.get,
-      isV2Enabled
+      sessionV2User
         ? APIEndpoints.OpenRegistrationsV2
         : APIEndpoints.OpenRegistrations,
     );
