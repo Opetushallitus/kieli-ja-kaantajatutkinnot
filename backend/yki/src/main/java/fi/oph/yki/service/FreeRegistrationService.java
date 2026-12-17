@@ -45,9 +45,16 @@ public class FreeRegistrationService {
 
     return (
       registration.getState() == RegistrationState.STARTED &&
-      allowedLevel(source).name().equals(examSession.getLevel()) &&
-      FREE_REGISTRATION_LANGUAGES.contains(examSession.getLanguage())
+      isFreeRegistrationExam(source, examSession.getLevel(), examSession.getLanguage())
     );
+  }
+
+  public static boolean isFreeRegistrationExam(
+    final FreeRegistrationSource source,
+    final String level,
+    final String language
+  ) {
+    return allowedLevel(source).name().equals(level) && FREE_REGISTRATION_LANGUAGES.contains(language);
   }
 
   @Transactional(readOnly = true)

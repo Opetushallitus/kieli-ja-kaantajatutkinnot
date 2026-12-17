@@ -36,6 +36,11 @@ public interface FreeRegistrationRepository extends JpaRepository<FreeRegistrati
 
   Optional<FreeRegistration> findByRegistration(Registration registration);
 
+  List<FreeRegistration> findByRegistrationInAndSource(
+    Collection<Registration> registrations,
+    FreeRegistrationSource source
+  );
+
   @Query(
     "SELECT count(DISTINCT r.examSession.id)" +
     " FROM FreeRegistration f" +

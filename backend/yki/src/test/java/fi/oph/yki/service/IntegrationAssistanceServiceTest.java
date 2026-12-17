@@ -21,6 +21,12 @@ import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
 import fi.oph.yki.api.dto.IntegrationAssistanceDecision;
 import fi.oph.yki.api.dto.PublicIntegrationAssistanceDecisionDTO;
+import fi.oph.yki.api.dto.oauth2.EvaluationStateError;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusErrorDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusesDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusesResponseDTO;
+import fi.oph.yki.api.dto.oauth2.RegistrationIdentificationDTO;
 import fi.oph.yki.audit.AuditService;
 import fi.oph.yki.audit.YkiOperation;
 import fi.oph.yki.audit.dto.IntegrationAssistanceCheckAuditDTO;
@@ -46,6 +52,9 @@ import fi.oph.yki.service.keha.KehaException;
 import fi.oph.yki.util.exception.APIException;
 import fi.oph.yki.util.exception.APIExceptionType;
 import jakarta.annotation.Resource;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -510,6 +519,132 @@ public class IntegrationAssistanceServiceTest {
     when(kehaClient.checkEligibility(eq(SSN), any(UUID.class), any(UUID.class))).thenReturn(KehaDecision.ELIGIBLE);
 
     assertEquals(IntegrationAssistanceDecision.FREE, integrationAssistanceService.decide(registration).decision());
+  }
+
+  @Test
+  public void testStatusIsFreeForIntegrationAssistanceRegistration() {
+    final Registration registration = persistRegistration(
+      persistExamSession("KESKI", "fin"),
+      RegistrationState.COMPLETED
+    );
+    persistIntegrationAssistanceFreeRegistration(registration);
+    entityManager.flush();
+
+    final IntegrationAssistanceStatusesResponseDTO response = statuses(suoritus("fin", "KT"));
+
+    assertEquals(List.of(true), freeStatuses(response));
+    assertTrue(response.virheet().isEmpty());
+    final Map<String, String> target = auditedStatusTarget();
+    assertEquals(person.getOid(), target.get("oid"));
+    assertEquals(Long.toString(registration.getId()), target.get("registrationIds"));
+  }
+
+  @Test
+  public void testStatusIsFreeForPartialExamsOfOneExamSession() {
+    final ExamSession examSession = persistExamSession("KESKI", "swe");
+    final Registration read = persistPartialExamRegistration(
+      examSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.READ
+    );
+    final Registration speak = persistPartialExamRegistration(
+      examSession,
+      RegistrationState.COMPLETED,
+      PartialExamType.SPEAK
+    );
+    persistIntegrationAssistanceFreeRegistration(read);
+    persistIntegrationAssistanceFreeRegistration(speak);
+    entityManager.flush();
+
+    final IntegrationAssistanceStatusesResponseDTO response = statuses(suoritus("swe", "KT"));
+
+    assertEquals(List.of(true), freeStatuses(response));
+    assertEquals(
+      Set.of(Long.toString(read.getId()), Long.toString(speak.getId())),
+      Set.of(auditedStatusTarget().get("registrationIds").split(","))
+    );
+  }
+
+  @Test
+  public void testStatusIsNotFreeWithoutIntegrationAssistance() {
+    final Registration registration = persistRegistration(
+      persistExamSession("KESKI", "fin"),
+      RegistrationState.COMPLETED
+    );
+    final FreeRegistration education = Factory.freeRegistration(registration);
+    entityManager.persist(education);
+    entityManager.flush();
+
+    final IntegrationAssistanceStatusesResponseDTO response = statuses(suoritus("fin", "KT"));
+
+    assertEquals(List.of(false), freeStatuses(response));
+    assertTrue(response.virheet().isEmpty());
+    verifyNoInteractions(auditService);
+  }
+
+  @Test
+  public void testStatusIsNotFreeForOtherLevelsAndLanguages() {
+    final IntegrationAssistanceStatusesResponseDTO response = statuses(
+      suoritus("fin", "YT"),
+      suoritus("fin", "PT"),
+      suoritus("deu", "KT")
+    );
+
+    assertEquals(List.of(false, false, false), freeStatuses(response));
+    assertTrue(response.virheet().isEmpty());
+    verifyNoInteractions(auditService);
+  }
+
+  @Test
+  public void testStatusErrorWhenNoCompletedRegistration() {
+    persistRegistration(persistExamSession("KESKI", "fin"), RegistrationState.SUBMITTED);
+    entityManager.flush();
+
+    final IntegrationAssistanceStatusesResponseDTO response = statuses(suoritus("fin", "KT"));
+
+    assertTrue(response.tulokset().isEmpty());
+    assertEquals(
+      List.of(EvaluationStateError.SUORITUSTA_EI_LOYDY),
+      response.virheet().stream().map(IntegrationAssistanceStatusErrorDTO::virhe).toList()
+    );
+  }
+
+  @Test
+  public void testStatusErrorForUnknownLevel() {
+    final IntegrationAssistanceStatusesResponseDTO response = statuses(suoritus("fin", "XX"), suoritus("fin", "YT"));
+
+    assertEquals(List.of(false), freeStatuses(response));
+    assertEquals(
+      List.of(EvaluationStateError.TUNTEMATON),
+      response.virheet().stream().map(IntegrationAssistanceStatusErrorDTO::virhe).toList()
+    );
+  }
+
+  private RegistrationIdentificationDTO suoritus(final String tutkintokieli, final String tutkintotaso) {
+    return new RegistrationIdentificationDTO(
+      person.getOid(),
+      examDate.getExamDate(),
+      tutkintokieli,
+      tutkintotaso,
+      List.of()
+    );
+  }
+
+  private IntegrationAssistanceStatusesResponseDTO statuses(final RegistrationIdentificationDTO... suoritukset) {
+    return integrationAssistanceService.getIntegrationAssistanceStatuses(
+      new IntegrationAssistanceStatusesDTO(List.of(suoritukset))
+    );
+  }
+
+  private static List<Boolean> freeStatuses(final IntegrationAssistanceStatusesResponseDTO response) {
+    return response.tulokset().stream().map(IntegrationAssistanceStatusDTO::kotoutumistuki).toList();
+  }
+
+  @SuppressWarnings("unchecked")
+  private Map<String, String> auditedStatusTarget() {
+    final ArgumentCaptor<Map<String, String>> target = ArgumentCaptor.forClass(Map.class);
+    verify(auditService).logIntegration(eq(YkiOperation.GET_INTEGRATION_ASSISTANCE_STATUS), target.capture());
+    return target.getValue();
   }
 
   private void assertNotAllowed(final Registration registration) {

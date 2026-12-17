@@ -2,6 +2,12 @@ package fi.oph.yki.service;
 
 import fi.oph.yki.api.dto.IntegrationAssistanceDecision;
 import fi.oph.yki.api.dto.PublicIntegrationAssistanceDecisionDTO;
+import fi.oph.yki.api.dto.oauth2.EvaluationStateError;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusErrorDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusesDTO;
+import fi.oph.yki.api.dto.oauth2.IntegrationAssistanceStatusesResponseDTO;
+import fi.oph.yki.api.dto.oauth2.RegistrationIdentificationDTO;
 import fi.oph.yki.audit.AuditService;
 import fi.oph.yki.audit.YkiOperation;
 import fi.oph.yki.audit.dto.IntegrationAssistanceCheckAuditDTO;
@@ -10,6 +16,7 @@ import fi.oph.yki.model.FreeRegistration;
 import fi.oph.yki.model.Person;
 import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.FreeRegistrationSource;
+import fi.oph.yki.model.type.LevelCode;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.onr.OnrService;
 import fi.oph.yki.repository.FreeRegistrationRepository;
@@ -20,9 +27,12 @@ import fi.oph.yki.service.keha.KehaDecision;
 import fi.oph.yki.service.keha.KehaException;
 import fi.oph.yki.util.exception.APIException;
 import fi.oph.yki.util.exception.APIExceptionType;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -167,6 +177,89 @@ public class IntegrationAssistanceService {
       case NOT_ELIGIBLE -> decision(IntegrationAssistanceDecision.NOT_ELIGIBLE);
       case ERROR -> decision(IntegrationAssistanceDecision.UNAVAILABLE);
     };
+  }
+
+  /**
+   * Tells kitu, for each YKI result, whether its exam session was free because of integration
+   * assistance, so that kitu can send this to KOSKI with the result. Only intermediate level
+   * Finnish and Swedish can be free this way; the other results are answered without a query.
+   */
+  @Transactional(readOnly = true)
+  public IntegrationAssistanceStatusesResponseDTO getIntegrationAssistanceStatuses(
+    final IntegrationAssistanceStatusesDTO dto
+  ) {
+    final List<IntegrationAssistanceStatusDTO> results = new ArrayList<>();
+    final List<IntegrationAssistanceStatusErrorDTO> errors = new ArrayList<>();
+
+    for (final RegistrationIdentificationDTO suoritus : dto.suoritukset()) {
+      try {
+        final String level = LevelCode.fromKituLevel(suoritus.tutkintotaso()).name();
+        if (
+          !FreeRegistrationService.isFreeRegistrationExam(FreeRegistrationSource.OTHER, level, suoritus.tutkintokieli())
+        ) {
+          results.add(status(suoritus, false));
+          continue;
+        }
+
+        final List<Registration> registrations = registrationRepository.findByOidAndExamDetails(
+          suoritus.oppijanumero(),
+          suoritus.tutkintopaiva(),
+          suoritus.tutkintokieli(),
+          level
+        );
+        if (registrations.isEmpty()) {
+          errors.add(statusError(suoritus, EvaluationStateError.SUORITUSTA_EI_LOYDY));
+          continue;
+        }
+
+        // Partial exams of one exam session are separate registrations that share the decision.
+        final List<FreeRegistration> freeRegistrations = freeRegistrationRepository.findByRegistrationInAndSource(
+          registrations,
+          FreeRegistrationSource.OTHER
+        );
+        if (!freeRegistrations.isEmpty()) {
+          auditService.logIntegration(
+            YkiOperation.GET_INTEGRATION_ASSISTANCE_STATUS,
+            Map.of(
+              "oid",
+              suoritus.oppijanumero(),
+              "registrationIds",
+              freeRegistrations
+                .stream()
+                .map(freeRegistration -> Long.toString(freeRegistration.getRegistration().getId()))
+                .collect(Collectors.joining(","))
+            )
+          );
+        }
+        results.add(status(suoritus, !freeRegistrations.isEmpty()));
+      } catch (final Exception e) {
+        LOG.error("Error checking integration assistance status", e);
+        errors.add(statusError(suoritus, EvaluationStateError.TUNTEMATON));
+      }
+    }
+
+    LOG.info(
+      "Integration assistance statuses checked: {}, free: {}, errors: {}",
+      dto.suoritukset().size(),
+      results.stream().filter(IntegrationAssistanceStatusDTO::kotoutumistuki).count(),
+      errors.size()
+    );
+
+    return IntegrationAssistanceStatusesResponseDTO.builder().tulokset(results).virheet(errors).build();
+  }
+
+  private static IntegrationAssistanceStatusDTO status(
+    final RegistrationIdentificationDTO suoritus,
+    final boolean kotoutumistuki
+  ) {
+    return IntegrationAssistanceStatusDTO.builder().suoritus(suoritus).kotoutumistuki(kotoutumistuki).build();
+  }
+
+  private static IntegrationAssistanceStatusErrorDTO statusError(
+    final RegistrationIdentificationDTO suoritus,
+    final EvaluationStateError error
+  ) {
+    return IntegrationAssistanceStatusErrorDTO.builder().suoritus(suoritus).virhe(error).build();
   }
 
   private UUID getOrCreateUuid(final Person person) {
