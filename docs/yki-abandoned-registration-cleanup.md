@@ -13,6 +13,8 @@ equivalent at month ends. Registration creation and expiry timestamps do not aff
 ## Schedule and limits
 
 - Daily at **02:15 Europe/Helsinki**, with ShedLock name `abandonedRegistrationCleanup`.
+- Both `app.v2.enabled` and the cleanup enablement property must be `true` for the job to
+  be scheduled. A missing or false V2 flag disables cleanup and its monitoring.
 - `app.scheduling.abandoned-registration-cleanup.enabled` is `true` in the application and
   `false` in the PostgreSQL test profile. Override it to `false` to disable the job.
   The Spring environment-variable equivalent is
@@ -72,7 +74,8 @@ attempts deliberately remain outside this phase.
    In particular, check candidate selection and child-table `registration_id` / `identity_id`
    lookups. Add measured, deployment-appropriate indexes if needed; this feature does not
    add speculative indexes or run a one-off data deletion in Liquibase.
-5. Enable the property and inspect the first daily run's committed-batch and completion logs.
+5. Enable the cleanup property with V2 enabled and inspect the first daily run's
+   committed-batch and completion logs.
 
 The preflight script is not part of database initialization or Liquibase. It can run before
 the new foreign key is installed. It does not execute the cleanup or change stored data.
@@ -87,7 +90,7 @@ retained count is not a permanent-retention total.
 Failures and inconsistent candidates use `[ERROR_SCHEDULED_TASK]`. Run-limit warnings indicate
 that work may remain. No forms, email addresses or link codes are logged by cleanup.
 
-`ScheduledTaskMonitor` checks this job only when enabled. Its maximum age is 26 hours,
+`ScheduledTaskMonitor` checks this job only when both V2 and cleanup are enabled. Its maximum age is 26 hours,
 allowing for the 25-hour autumn DST day. A missing lock row has a 26-hour startup grace
 period for the first scheduled run. Existing stale lock rows are checked immediately.
 ShedLock age records execution attempts, not successful completion; inspect failure logs too.

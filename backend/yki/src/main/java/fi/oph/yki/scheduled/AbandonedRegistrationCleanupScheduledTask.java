@@ -15,7 +15,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnProperty(name = AbandonedRegistrationCleanupScheduledTask.ENABLED_PROPERTY, havingValue = "true")
+@ConditionalOnProperty(
+  name = { AbandonedRegistrationCleanupScheduledTask.ENABLED_PROPERTY, "app.v2.enabled" },
+  havingValue = "true"
+)
 public class AbandonedRegistrationCleanupScheduledTask {
 
   public static final String ENABLED_PROPERTY = "app.scheduling.abandoned-registration-cleanup.enabled";

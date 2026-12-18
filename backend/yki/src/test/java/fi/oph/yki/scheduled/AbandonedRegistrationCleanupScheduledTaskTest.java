@@ -13,24 +13,47 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class AbandonedRegistrationCleanupScheduledTaskTest {
 
   private final AbandonedRegistrationCleanupService service = mock(AbandonedRegistrationCleanupService.class);
 
-  @Test
-  void registersSchedulerOnlyWhenExplicitlyEnabled() {
-    final var context = new ApplicationContextRunner()
+  @ParameterizedTest
+  @CsvSource(
+    value = {
+      "NULL,NULL,0",
+      "NULL,false,0",
+      "NULL,true,0",
+      "false,NULL,0",
+      "false,false,0",
+      "false,true,0",
+      "true,NULL,0",
+      "true,false,0",
+      "true,true,1",
+    },
+    nullValues = "NULL"
+  )
+  void registersSchedulerOnlyWhenBothFlagsAreEnabled(
+    final String cleanupEnabled,
+    final String v2Enabled,
+    final int expectedBeans
+  ) {
+    var context = new ApplicationContextRunner()
       .withUserConfiguration(AbandonedRegistrationCleanupScheduledTask.class)
       .withBean(AbandonedRegistrationCleanupService.class, () -> service);
-    context.run(c -> assertEquals(0, c.getBeansOfType(AbandonedRegistrationCleanupScheduledTask.class).size()));
-    context
-      .withPropertyValues(AbandonedRegistrationCleanupScheduledTask.ENABLED_PROPERTY + "=false")
-      .run(c -> assertEquals(0, c.getBeansOfType(AbandonedRegistrationCleanupScheduledTask.class).size()));
-    context
-      .withPropertyValues(AbandonedRegistrationCleanupScheduledTask.ENABLED_PROPERTY + "=true")
-      .run(c -> assertEquals(1, c.getBeansOfType(AbandonedRegistrationCleanupScheduledTask.class).size()));
+    if (cleanupEnabled != null) {
+      context =
+        context.withPropertyValues(AbandonedRegistrationCleanupScheduledTask.ENABLED_PROPERTY + "=" + cleanupEnabled);
+    }
+    if (v2Enabled != null) {
+      context = context.withPropertyValues("app.v2.enabled=" + v2Enabled);
+    }
+    context.run(c ->
+      assertEquals(expectedBeans, c.getBeansOfType(AbandonedRegistrationCleanupScheduledTask.class).size())
+    );
     verifyNoInteractions(service);
   }
 

@@ -64,6 +64,9 @@ public class ScheduledTaskMonitor {
   @Value("${app.scheduling.abandoned-registration-cleanup.enabled:false}")
   private boolean abandonedRegistrationCleanupEnabled;
 
+  @Value("${app.v2.enabled:false}")
+  private boolean v2Enabled;
+
   private final long startedAtNanos = System.nanoTime();
   private static final Duration CLEANUP_MAX_AGE = Duration.ofHours(26);
 
@@ -82,7 +85,7 @@ public class ScheduledTaskMonitor {
     MONITORED_SHEDLOCK_TASKS.forEach((@NonNull final String task, final Duration maxAge) ->
       checkAge(task, maxAge, shedLockRepository.findAgeInSeconds(task), "shedlock")
     );
-    if (abandonedRegistrationCleanupEnabled) {
+    if (v2Enabled && abandonedRegistrationCleanupEnabled) {
       final String task = AbandonedRegistrationCleanupScheduledTask.LOCK_NAME;
       final Double age = shedLockRepository.findAgeInSeconds(task);
       // The first daily cron may be almost 25 hours away across the autumn DST change.
