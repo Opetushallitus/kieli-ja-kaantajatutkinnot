@@ -15,7 +15,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.test.util.ReflectionTestUtils;
 
 class ScheduledTaskMonitorTest {
 
@@ -30,7 +29,7 @@ class ScheduledTaskMonitorTest {
     verify(taskLockRepository).findAgeInSeconds("REGISTRATION_QUEUE_HANDLER");
     verify(taskLockRepository).findAgeInSeconds("PERSONS_SYNC_HANDLER");
     verify(taskLockRepository).findAgeInSeconds("REGISTRATION_STATE_HANDLER");
-    verify(shedLockRepository, never()).findAgeInSeconds("registrationStateHandler");
+    verify(shedLockRepository).findAgeInSeconds("registrationStateHandler");
     verify(shedLockRepository).findAgeInSeconds("personsSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("participantsSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("examSessionSolkiSyncHandler");
@@ -76,23 +75,6 @@ class ScheduledTaskMonitorTest {
     verify(taskLockRepository, never()).findAgeInSeconds("REGISTRATION_QUEUE_HANDLER");
     verify(taskLockRepository).findAgeInSeconds("REGISTRATION_STATE_HANDLER");
     verify(shedLockRepository).findAgeInSeconds("registrationQueueHandler");
-  }
-
-  @Test
-  void testMonitorsThisBackendsStateHandlerOnceItIsEnabled() {
-    final TaskLockRepository taskLockRepository = mockTaskLockRepository(1.0);
-    final ShedLockRepository shedLockRepository = mockShedLockRepository(1.0);
-    final ScheduledTaskMonitor monitor = new ScheduledTaskMonitor(
-      taskLockRepository,
-      shedLockRepository,
-      runtimeFlagRepository(null)
-    );
-    ReflectionTestUtils.setField(monitor, "stateHandlerEnabled", true);
-
-    monitor.monitorScheduledTasks();
-
-    verify(taskLockRepository, never()).findAgeInSeconds("REGISTRATION_STATE_HANDLER");
-    verify(shedLockRepository).findAgeInSeconds("registrationStateHandler");
   }
 
   private static TaskLockRepository mockTaskLockRepository(final Double ageInSeconds) {

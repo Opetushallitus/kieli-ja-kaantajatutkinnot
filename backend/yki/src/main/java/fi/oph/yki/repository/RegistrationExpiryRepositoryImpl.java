@@ -5,19 +5,20 @@ import jakarta.persistence.PersistenceContext;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
+/*
+ Each backend expires the registrations it created. This backend sets identity_id on every
+ registration and legacy never does, so legacy expires those with identity_id NULL.
+*/
 public class RegistrationExpiryRepositoryImpl implements RegistrationExpiryRepository {
 
-  /*
-   Legacy sets started_at for a STARTED registration and this backend sets expires_at, so either
-   one decides. 30 minutes is the legacy rule for started_at.
-  */
   private static final String EXPIRE_NOT_SUBMITTED =
     """
     UPDATE registration
     SET state    = 'EXPIRED_NOT_SUBMITTED'::registration_state,
         modified = current_timestamp
-    WHERE state = 'STARTED'
-      AND COALESCE(expires_at, started_at + interval '30 minutes') < current_timestamp
+    WHERE identity_id IS NOT NULL
+      AND state = 'STARTED'
+      AND expires_at < current_timestamp
     RETURNING id, exam_session_id, state, kind
     """;
 
@@ -26,7 +27,8 @@ public class RegistrationExpiryRepositoryImpl implements RegistrationExpiryRepos
     UPDATE registration
     SET state    = 'EXPIRED_NOT_PAID'::registration_state,
         modified = current_timestamp
-    WHERE state = 'SUBMITTED'
+    WHERE identity_id IS NOT NULL
+      AND state = 'SUBMITTED'
       AND kind = 'ADMISSION'
       AND expires_at < current_timestamp
     RETURNING id, exam_session_id, state, kind
@@ -40,6 +42,7 @@ public class RegistrationExpiryRepositoryImpl implements RegistrationExpiryRepos
     FROM exam_session es
     INNER JOIN exam_date ed ON ed.id = es.exam_date_id
     WHERE r.exam_session_id = es.id
+      AND r.identity_id IS NOT NULL
       AND r.kind = 'QUEUE'
       AND r.state = 'SUBMITTED'
       AND ed.exam_date < (current_date + interval '1 week')

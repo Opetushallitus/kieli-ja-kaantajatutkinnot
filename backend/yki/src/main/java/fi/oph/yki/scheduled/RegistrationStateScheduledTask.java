@@ -7,32 +7,35 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Port of the legacy registration-state-handler (yki repo, src/yki/job/scheduled_tasks.clj), which
- * sets EXPIRED for all three causes. This one sets EXPIRED_NOT_SUBMITTED, EXPIRED_NOT_PAID or
- * EXPIRED_QUEUE instead, so it stays off until both backends and the frontends handle those states,
- * and the legacy handler is turned off at the same time.
+ * Expires registrations into EXPIRED_NOT_SUBMITTED, EXPIRED_NOT_PAID
+ * and EXPIRED_QUEUE depending on the registration kind and state.
+ *
+ * Touches only v2 registrations, Clojure backend keeps expiring v1
+ * registrations into EXPIRED.
  */
 @Component
+@ConditionalOnProperty(name = RegistrationStateScheduledTask.ENABLED_PROPERTY, havingValue = "true")
 @RequiredArgsConstructor
 public class RegistrationStateScheduledTask {
 
   private static final Logger LOG = LoggerFactory.getLogger(RegistrationStateScheduledTask.class);
 
+  public static final String ENABLED_PROPERTY = "app.scheduling.registration-state-handler.enabled";
+
   private final RegistrationRepository registrationRepository;
 
-  @Value("${app.scheduling.registration-state-handler.enabled}")
-  private boolean enabled;
+  @Value("${app.v2.enabled}")
+  private boolean v2Enabled;
 
   @Scheduled(initialDelayString = "PT80S", fixedDelayString = "PT60S")
   @SchedulerLock(name = "registrationStateHandler", lockAtLeastFor = "PT30S", lockAtMostFor = "PT5M")
   public void expireRegistrations() {
-    // Checked inside the lock, as in PersonOnrDataSyncScheduledTask: the lock is still taken, so
-    // ScheduledTaskMonitor can see the task run also when it is off.
-    if (!enabled) {
+    if (!v2Enabled) {
       return;
     }
 

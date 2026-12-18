@@ -10,6 +10,9 @@ import java.util.List;
  * <p>Each method expires the registrations and writes their EXPIRE change events in one statement,
  * so a registration that changes state between the two can never get an event without the expiry.
  * Each returns the ids of the registrations it expired.
+ *
+ * <p>Only registrations made by this backend are expired: legacy expires its own, with the old
+ * EXPIRED state.
  */
 public interface RegistrationExpiryRepository {
   /** STARTED, and the form was not submitted in time: EXPIRED_NOT_SUBMITTED. */

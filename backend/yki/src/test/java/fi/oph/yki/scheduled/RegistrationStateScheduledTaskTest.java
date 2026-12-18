@@ -21,11 +21,12 @@ class RegistrationStateScheduledTaskTest {
     Mockito.when(registrationRepository.expireNotPaid()).thenReturn(List.of());
     Mockito.when(registrationRepository.expireQueue()).thenReturn(List.of(2L, 3L));
     task = new RegistrationStateScheduledTask(registrationRepository);
+    ReflectionTestUtils.setField(task, "v2Enabled", true);
   }
 
   @Test
-  void doesNothingWhenDisabled() {
-    ReflectionTestUtils.setField(task, "enabled", false);
+  void doesNothingWhenV2IsDisabled() {
+    ReflectionTestUtils.setField(task, "v2Enabled", false);
 
     task.expireRegistrations();
 
@@ -33,9 +34,7 @@ class RegistrationStateScheduledTaskTest {
   }
 
   @Test
-  void expiresAllThreeKindsWhenEnabled() {
-    ReflectionTestUtils.setField(task, "enabled", true);
-
+  void expiresAllThreeKinds() {
     task.expireRegistrations();
 
     Mockito.verify(registrationRepository).expireNotSubmitted();
@@ -45,7 +44,6 @@ class RegistrationStateScheduledTaskTest {
 
   @Test
   void doesNotThrowWhenExpiryFails() {
-    ReflectionTestUtils.setField(task, "enabled", true);
     Mockito.when(registrationRepository.expireNotSubmitted()).thenThrow(new RuntimeException("database down"));
 
     assertDoesNotThrow(task::expireRegistrations);

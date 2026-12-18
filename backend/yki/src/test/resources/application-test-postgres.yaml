@@ -13,6 +13,8 @@ app:
   scheduling:
     registration-queue-handler:
       enabled: false
+    registration-state-handler:
+      enabled: false
 # Distinct values, one with cents, so that a wrong pick or sum and a lost decimal both show.
 exam-fee:
   perus: 165

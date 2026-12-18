@@ -11,7 +11,6 @@ import lombok.RequiredArgsConstructor;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.NonNull;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -27,15 +26,13 @@ public class ScheduledTaskMonitor {
 
   private static final String LEGACY_QUEUE_HANDLER = "REGISTRATION_QUEUE_HANDLER";
   private static final String QUEUE_HANDLER = "registrationQueueHandler";
-  private static final String LEGACY_STATE_HANDLER = "REGISTRATION_STATE_HANDLER";
-  private static final String STATE_HANDLER = "registrationStateHandler";
 
   // task interval values from yki-repo
   private static final Map<String, Duration> MONITORED_TASKS = Map.of(
     LEGACY_QUEUE_HANDLER,
     Duration.ofMinutes(10), // interval: 29s (legacy), 60s (this backend)
-    LEGACY_STATE_HANDLER,
-    Duration.ofMinutes(10), // interval: 59s (legacy), 60s (this backend)
+    "REGISTRATION_STATE_HANDLER",
+    Duration.ofMinutes(10), // interval: 59s
     "PERSONS_SYNC_HANDLER",
     Duration.ofMinutes(20), // interval: 179s
     "PARTICIPANTS_SYNC_HANDLER",
@@ -56,16 +53,15 @@ public class ScheduledTaskMonitor {
     "examSessionSolkiSyncHandler",
     Duration.ofHours(3), // interval: 59min
     "syncOnrPersonDataHandler",
-    Duration.ofHours(3) // interval: 60min
+    Duration.ofHours(3), // interval: 60min
+    // Runs side by side with the legacy REGISTRATION_STATE_HANDLER, which is monitored above
+    "registrationStateHandler",
+    Duration.ofMinutes(10) // interval: 60s
   );
 
   private final TaskLockRepository taskLockRepository;
   private final ShedLockRepository shedLockRepository;
   private final RuntimeFlagRepository runtimeFlagRepository;
-
-  // The legacy state handler is turned off when this one is turned on
-  @Value("${app.scheduling.registration-state-handler.enabled}")
-  private boolean stateHandlerEnabled;
 
   @Scheduled(cron = Constants.SCHEDULED_TASK_MONITOR_CRON)
   @SchedulerLock(name = "scheduledTaskMonitor", lockAtLeastFor = LOCK_AT_LEAST, lockAtMostFor = LOCK_AT_MOST)
@@ -75,8 +71,6 @@ public class ScheduledTaskMonitor {
     MONITORED_TASKS.forEach((@NonNull final String task, final Duration maxAge) -> {
       if (LEGACY_QUEUE_HANDLER.equals(task) && queueHandlerOwnedByThisBackend) {
         checkAge(QUEUE_HANDLER, maxAge, shedLockRepository.findAgeInSeconds(QUEUE_HANDLER), "shedlock");
-      } else if (LEGACY_STATE_HANDLER.equals(task) && stateHandlerEnabled) {
-        checkAge(STATE_HANDLER, maxAge, shedLockRepository.findAgeInSeconds(STATE_HANDLER), "shedlock");
       } else {
         checkAge(task, maxAge, taskLockRepository.findAgeInSeconds(task), "task_lock");
       }
