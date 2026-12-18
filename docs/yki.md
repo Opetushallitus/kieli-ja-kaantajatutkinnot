@@ -46,6 +46,12 @@ yarn yki:test:jest -- -u  # Regenerate snapshots
 
 ## Backend
 
+### Abandoned registration cleanup
+
+The backend removes unsubmitted registrations with a SQL `NULL` form two calendar months
+after their exam date. See [cleanup operation and rollout](yki-abandoned-registration-cleanup.md)
+for the schedule, related-record handling, enablement and read-only preflight checks.
+
 ### Email debug API
 
 Saved emails can be viewed in the browser for checking email templates locally. The API exists
