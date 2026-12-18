@@ -2,8 +2,17 @@ package fi.oph.yki.scheduled;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 import fi.oph.yki.service.AbandonedRegistrationCleanupService;
 import fi.oph.yki.service.AbandonedRegistrationCleanupService.BatchResult;
@@ -12,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -113,7 +123,7 @@ class AbandonedRegistrationCleanupScheduledTaskTest {
     verifyNoMoreInteractions(service);
   }
 
-  private AbandonedRegistrationCleanupScheduledTask task(final java.util.function.LongSupplier nanoTime) {
+  private AbandonedRegistrationCleanupScheduledTask task(final LongSupplier nanoTime) {
     return new AbandonedRegistrationCleanupScheduledTask(
       service,
       Clock.fixed(Instant.parse("2026-12-18T22:30:00Z"), ZoneOffset.UTC),

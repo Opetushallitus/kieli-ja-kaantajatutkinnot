@@ -1,15 +1,28 @@
 package fi.oph.yki.service;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
-import fi.oph.yki.model.*;
+import fi.oph.yki.model.ExamDate;
+import fi.oph.yki.model.ExamSession;
+import fi.oph.yki.model.FreeRegistration;
+import fi.oph.yki.model.Identity;
+import fi.oph.yki.model.Organizer;
+import fi.oph.yki.model.Participant;
+import fi.oph.yki.model.Person;
+import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.repository.AbandonedRegistrationCleanupRepository;
 import fi.oph.yki.repository.RegistrationRepository;
 import jakarta.annotation.Resource;
 import jakarta.persistence.EntityManager;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -373,7 +386,13 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     final long free = freeRegistration(registration);
     jdbc.execute("CREATE TABLE cleanup_unknown_reference (registration_id bigint REFERENCES registration(id))");
     jdbc.update("INSERT INTO cleanup_unknown_reference VALUES (?)", registration);
-    assertThrows(DataIntegrityViolationException.class, () -> service.cleanupBatch(TODAY, 0));
+    final RuntimeException exception = assertThrows(RuntimeException.class, () -> service.cleanupBatch(TODAY, 0));
+    final SQLException sqlException = assertInstanceOf(
+      SQLException.class,
+      NestedExceptionUtils.getMostSpecificCause(exception)
+    );
+    assertEquals("23503", sqlException.getSQLState());
+    assertTrue(sqlException.getMessage().contains("cleanup_unknown_reference_registration_id_fkey"));
     assertTrue(exists("registration", registration));
     assertTrue(exists("identity", identity));
     assertEquals(
@@ -450,7 +469,12 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
         java.util.concurrent.ExecutionException.class,
         () -> insert.get(10, TimeUnit.SECONDS)
       );
-      assertNotNull(exception.getCause());
+      final SQLException sqlException = assertInstanceOf(
+        SQLException.class,
+        NestedExceptionUtils.getMostSpecificCause(exception)
+      );
+      assertEquals("23503", sqlException.getSQLState());
+      assertTrue(sqlException.getMessage().contains("fk_free_registration_registration"));
     }
     assertEquals(
       0,

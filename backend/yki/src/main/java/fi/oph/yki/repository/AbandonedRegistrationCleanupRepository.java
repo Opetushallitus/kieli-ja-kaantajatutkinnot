@@ -1,25 +1,32 @@
 package fi.oph.yki.repository;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+/**
+ * Native bulk cleanup statements, executed within the cleanup service's batch transaction.
+ * Like queue lifting, the locking and dependent-row changes use PostgreSQL SQL without loading
+ * the registration entity graph into the persistence context.
+ */
 @Repository
-@RequiredArgsConstructor
 public class AbandonedRegistrationCleanupRepository {
 
   public record Candidate(long id, Long identityId) {}
 
-  private final NamedParameterJdbcTemplate jdbc;
+  @PersistenceContext
+  private EntityManager entityManager;
 
   public List<Candidate> lockCandidates(final LocalDate today, final long afterId, final int limit) {
-    return jdbc.query(
+    @SuppressWarnings("unchecked")
+    final List<Object[]> rows = query(
       """
       SELECT r.id, r.identity_id
       FROM registration r
@@ -33,15 +40,19 @@ public class AbandonedRegistrationCleanupRepository {
       FOR UPDATE OF r SKIP LOCKED
       FOR SHARE OF es, ed SKIP LOCKED
       """,
-      Map.of("today", Date.valueOf(today), "afterId", afterId, "limit", limit),
-      (rs, row) -> new Candidate(rs.getLong("id"), rs.getObject("identity_id", Long.class))
-    );
+      Map.of("today", Date.valueOf(today), "afterId", afterId, "limit", limit)
+    )
+      .getResultList();
+    return rows
+      .stream()
+      .map(row -> new Candidate(((Number) row[0]).longValue(), row[1] == null ? null : ((Number) row[1]).longValue()))
+      .toList();
   }
 
   public Set<Long> findInconsistentRegistrations(final List<Long> ids) {
     final Map<String, ?> params = Map.of("ids", ids);
     final Set<Long> inconsistent = new HashSet<>(
-      jdbc.queryForList(
+      queryIds(
         """
         SELECT r.id FROM registration r WHERE r.id IN (:ids) AND (
           r.is_transfered OR r.original_exam_session_id IS NOT NULL
@@ -62,8 +73,7 @@ public class AbandonedRegistrationCleanupRepository {
           )
         )
         """,
-        params,
-        Long.class
+        params
       )
     );
     // These models exist, but their tables are absent from this backend's migrations. If a
@@ -71,17 +81,14 @@ public class AbandonedRegistrationCleanupRepository {
     // Table names below are fixed identifiers, never user input.
     for (final String table : List.of("free_attachment", "free_comment", "free_supplement_req")) {
       if (
-        Boolean.TRUE.equals(
-          jdbc.queryForObject("SELECT to_regclass(:table) IS NOT NULL", Map.of("table", table), Boolean.class)
-        )
+        Boolean.TRUE.equals(query("SELECT to_regclass(:table) IS NOT NULL", Map.of("table", table)).getSingleResult())
       ) {
         inconsistent.addAll(
-          jdbc.queryForList(
+          queryIds(
             "SELECT f.registration_id FROM free_registration f JOIN " +
             table +
             " child ON child.free_registration_id = f.free_registration_id WHERE f.registration_id IN (:ids)",
-            params,
-            Long.class
+            params
           )
         );
       }
@@ -92,49 +99,45 @@ public class AbandonedRegistrationCleanupRepository {
   public void lockIdentities(final List<Long> ids) {
     if (!ids.isEmpty()) {
       // A following DELETE gets a fresh snapshot after any concurrent reference creation commits.
-      jdbc.queryForList(
-        "SELECT id FROM identity WHERE id IN (:ids) ORDER BY id FOR UPDATE",
-        Map.of("ids", ids),
-        Long.class
-      );
+      queryIds("SELECT id FROM identity WHERE id IN (:ids) ORDER BY id FOR UPDATE", Map.of("ids", ids));
     }
   }
 
   public int deleteLoginLinks(final List<Long> ids) {
     return (
-      jdbc.update("DELETE FROM registration_login_link WHERE registration_id IN (:ids)", Map.of("ids", ids)) +
-      jdbc.update("DELETE FROM login_link WHERE registration_id IN (:ids)", Map.of("ids", ids))
+      update("DELETE FROM registration_login_link WHERE registration_id IN (:ids)", Map.of("ids", ids)) +
+      update("DELETE FROM login_link WHERE registration_id IN (:ids)", Map.of("ids", ids))
     );
   }
 
   public int deletePaymentLinks(final List<Long> ids) {
-    return jdbc.update("DELETE FROM registration_payment_link WHERE registration_id IN (:ids)", Map.of("ids", ids));
+    return update("DELETE FROM registration_payment_link WHERE registration_id IN (:ids)", Map.of("ids", ids));
   }
 
   public int releaseTickets(final List<Long> ids) {
-    return jdbc.update(
+    return update(
       "UPDATE exam_session_ticket SET registration_id = NULL WHERE registration_id IN (:ids)",
       Map.of("ids", ids)
     );
   }
 
   public int deleteChangeEvents(final List<Long> ids) {
-    return jdbc.update("DELETE FROM registration_change_event WHERE registration_id IN (:ids)", Map.of("ids", ids));
+    return update("DELETE FROM registration_change_event WHERE registration_id IN (:ids)", Map.of("ids", ids));
   }
 
   public int deleteFreeRegistrations(final List<Long> ids) {
-    return jdbc.update("DELETE FROM free_registration WHERE registration_id IN (:ids)", Map.of("ids", ids));
+    return update("DELETE FROM free_registration WHERE registration_id IN (:ids)", Map.of("ids", ids));
   }
 
   public int deleteRegistrations(final List<Long> ids) {
-    return jdbc.update("DELETE FROM registration WHERE id IN (:ids)", Map.of("ids", ids));
+    return update("DELETE FROM registration WHERE id IN (:ids)", Map.of("ids", ids));
   }
 
   public int deleteUnreferencedIdentities(final List<Long> ids) {
     if (ids.isEmpty()) {
       return 0;
     }
-    return jdbc.update(
+    return update(
       """
       DELETE FROM identity i WHERE i.id IN (:ids)
         AND NOT EXISTS (SELECT 1 FROM registration r WHERE r.identity_id = i.id)
@@ -143,5 +146,20 @@ public class AbandonedRegistrationCleanupRepository {
       """,
       Map.of("ids", ids)
     );
+  }
+
+  private Query query(final String sql, final Map<String, ?> parameters) {
+    final Query query = entityManager.createNativeQuery(sql);
+    parameters.forEach(query::setParameter);
+    return query;
+  }
+
+  private List<Long> queryIds(final String sql, final Map<String, ?> parameters) {
+    final List<?> rows = query(sql, parameters).getResultList();
+    return rows.stream().map(row -> ((Number) row).longValue()).toList();
+  }
+
+  private int update(final String sql, final Map<String, ?> parameters) {
+    return query(sql, parameters).executeUpdate();
   }
 }
