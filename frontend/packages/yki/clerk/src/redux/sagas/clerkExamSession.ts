@@ -1,13 +1,15 @@
 import { PayloadAction } from '@reduxjs/toolkit';
-import { AxiosResponse } from 'axios';
+import { AxiosError, AxiosResponse } from 'axios';
 import { call, put, takeLatest } from 'redux-saga/effects';
 
 import axiosInstance from 'configs/axios';
+import { translateOutsideComponent } from 'configs/i18n';
 import { APIEndpoints } from 'enums/api';
 import {
   ClerkExamSessionResponse,
   ClerkExamSessionSummary,
 } from 'interfaces/clerkExamSession';
+import { setAPIError } from 'redux/reducers/APIError';
 import {
   acceptCancelRegistration,
   acceptCreateExamSession,
@@ -34,6 +36,7 @@ import {
   storeExamSessionDetails,
   storeRelocateExamSessions,
 } from 'redux/reducers/clerkExamSession';
+import { NotifierUtils } from 'utils/notifier';
 import { SerializationUtils } from 'utils/serialization';
 
 function* loadOrganizerExamSessionDetailsSaga(
@@ -79,6 +82,7 @@ function* saveOrganizerExamSessionSaga(
     oid: string;
   }>,
 ) {
+  const t = translateOutsideComponent();
   const { oid, examSessionId, form } = action.payload;
   try {
     const response: AxiosResponse<ClerkExamSessionResponse> = yield call(
@@ -110,6 +114,12 @@ function* saveOrganizerExamSessionSaga(
     yield put(acceptSaveExamSession(clerkExamSession));
   } catch (error) {
     yield put(rejectSaveExamSession());
+
+    const errorMessage = NotifierUtils.getAPIErrorMessage(
+      error as AxiosError,
+      t('yki.common.errors.savingExamSessionFailed'),
+    );
+    yield put(setAPIError(errorMessage));
   }
 }
 
@@ -119,6 +129,7 @@ function* saveExamSessionSaga(
     form: ClerkExamSessionEditForm;
   }>,
 ) {
+  const t = translateOutsideComponent();
   const { examSessionId, form } = action.payload;
   try {
     const response: AxiosResponse<ClerkExamSessionResponse> = yield call(
@@ -147,6 +158,12 @@ function* saveExamSessionSaga(
     yield put(acceptSaveExamSession(clerkExamSession));
   } catch (error) {
     yield put(rejectSaveExamSession());
+
+    const errorMessage = NotifierUtils.getAPIErrorMessage(
+      error as AxiosError,
+      t('yki.common.errors.savingExamSessionFailed'),
+    );
+    yield put(setAPIError(errorMessage));
   }
 }
 
@@ -247,6 +264,7 @@ function* cancelRegistrationSaga(
 function* createOrganizerExamSessionSaga(
   action: PayloadAction<ClerkExamSessionCreateForm>,
 ) {
+  const t = translateOutsideComponent();
   const form = action.payload;
   try {
     yield call(
@@ -276,12 +294,19 @@ function* createOrganizerExamSessionSaga(
     yield put(acceptCreateExamSession());
   } catch (error) {
     yield put(rejectCreateExamSession());
+
+    const errorMessage = NotifierUtils.getAPIErrorMessage(
+      error as AxiosError,
+      t('yki.common.errors.savingExamSessionFailed'),
+    );
+    yield put(setAPIError(errorMessage));
   }
 }
 
 function* createExamSessionSaga(
   action: PayloadAction<ClerkExamSessionCreateForm>,
 ) {
+  const t = translateOutsideComponent();
   const form = action.payload;
   try {
     yield call(axiosInstance.post, APIEndpoints.ClerkExamSessions, {
@@ -305,6 +330,12 @@ function* createExamSessionSaga(
     yield put(acceptCreateExamSession());
   } catch (error) {
     yield put(rejectCreateExamSession());
+
+    const errorMessage = NotifierUtils.getAPIErrorMessage(
+      error as AxiosError,
+      t('yki.common.errors.savingExamSessionFailed'),
+    );
+    yield put(setAPIError(errorMessage));
   }
 }
 

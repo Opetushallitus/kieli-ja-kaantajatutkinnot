@@ -272,7 +272,6 @@
             "saveButton": "Spara ändringarna",
             "title": "Redigera examenstillfället",
             "toasts": {
-              "saveFailed": "Det gick inte att spara ändringarna",
               "saveSuccess": "Ändringarna sparades"
             }
           },
