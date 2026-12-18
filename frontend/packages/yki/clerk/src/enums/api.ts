@@ -44,6 +44,7 @@ export enum APIError {
   EvaluationInvalidDateOrder = 'evaluationInvalidDateOrder',
   ExamDateHasSessions = 'examDateHasSessions',
   ExamDateHasEvaluations = 'examDateHasEvaluations',
+  ExamSessionStartTimeNotAllowed = 'examSessionStartTimeNotAllowed',
   QuarantineInvalidSsn = 'quarantineInvalidSsn',
   QuarantineMissingSsnAndBirthdate = 'quarantineMissingSsnAndBirthdate',
   QuarantineSsnBirthdateMismatch = 'quarantineSsnBirthdateMismatch',

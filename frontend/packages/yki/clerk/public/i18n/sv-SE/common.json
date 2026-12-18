@@ -52,6 +52,7 @@
           "examDateHasEvaluations": "Testdatumet kan inte tas bort eftersom det är kopplat till kontrollbedömningar",
           "examDateHasSessions": "Testdatumet kan inte tas bort eftersom det är kopplat till examenstillfällen",
           "examDateRegistrationEndBeforeStart": "Anmälningstidens slutdatum måste infalla efter startdatumet",
+          "examSessionStartTimeNotAllowed": "Osakokeen alkamisaika ei ole sallittu. Tekstin tai puheen ymmärtämisen osakoe alkaa klo 8–13 tai 15–18, kirjoittamisen tai puhumisen osakoe klo 14–16.",
           "generic": "Ett oväntat fel uppstod. Försök igen om en stund.",
           "quarantineInvalidSsn": "Personbeteckningen är felaktig",
           "quarantineMissingSsnAndBirthdate": "Födelsedatum eller personbeteckning ska anges",
@@ -71,6 +72,7 @@
         "loadingExamDatesFailed": "Det gick inte att ladda testdatumen",
         "loadingFailed": "Det gick inte att ladda uppgifterna.",
         "mismatchingEmails": "Innehållet i fälten för e-postadress motsvarar inte varandra",
+        "savingExamSessionFailed": "Det gick inte att spara ändringarna",
         "registration": {
           "alreadyRegistered": "Du kan endast anmäla dig till ett YKI-test.",
           "examSessionFull": "Examenstillfället är fullbokat.",

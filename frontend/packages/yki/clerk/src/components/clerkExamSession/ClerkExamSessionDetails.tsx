@@ -51,15 +51,11 @@ export const ClerkExamSessionDetails = ({
 
   useEffect(() => {
     if (prevUpdateStatus.current === APIResponseStatus.InProgress) {
+      // The saga shows a failed save
       if (updateStatus === APIResponseStatus.Success) {
         showToast({
           severity: Severity.Success,
           description: t('modals.edit.toasts.saveSuccess'),
-        });
-      } else if (updateStatus === APIResponseStatus.Error) {
-        showToast({
-          severity: Severity.Error,
-          description: t('modals.edit.toasts.saveFailed'),
         });
       }
     }
