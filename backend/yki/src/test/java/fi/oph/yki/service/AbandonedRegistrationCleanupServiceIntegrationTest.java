@@ -286,22 +286,8 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   }
 
   @ParameterizedTest
-  @ValueSource(
-    strings = {
-      "registration_login_link",
-      "login_link",
-      "registration_payment_link",
-      "free_registration",
-      "registration_change_event",
-      "exam_session_ticket",
-      "payment",
-      "exam_payment_new",
-      "registration_payment",
-      "registration_evaluation",
-      "quarantine_review",
-    }
-  )
-  void preservesEveryDependentRowAndItsRegistration(final String table) {
+  @ValueSource(strings = { "registration_login_link", "login_link", "free_registration" })
+  void skipsRegistrationsWithPreSubmissionReferences(final String table) {
     final long identity = identity();
     final long id = registration(identity);
     addDependency(table, id, identity);
@@ -315,6 +301,41 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     assertTrue(exists("identity", identity));
     assertFalse(exists("registration", removable));
     assertEquals(before, dependentRows(table, id));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = {
+      "registration_payment_link",
+      "registration_change_event",
+      "exam_session_ticket",
+      "payment",
+      "exam_payment_new",
+      "registration_payment",
+      "registration_evaluation",
+      "quarantine_review",
+    }
+  )
+  void rollsBackWholeBatchForOtherRegistrationReferences(final String table) {
+    final long removableIdentity = identity();
+    final long removable = registration(removableIdentity);
+    final long identity = identity();
+    final long referenced = registration(identity);
+    addDependency(table, referenced, identity);
+    final var before = dependentRows(table, referenced);
+    assertEquals(List.of(removable, referenced), tx(() -> cleanupRepository.findCandidateIds(TODAY, 0, 100)));
+
+    final RuntimeException exception = assertThrows(RuntimeException.class, () -> service.cleanupBatch(TODAY, 0));
+    final SQLException sqlException = assertInstanceOf(
+      SQLException.class,
+      NestedExceptionUtils.getMostSpecificCause(exception)
+    );
+    assertEquals("23503", sqlException.getSQLState());
+    assertTrue(exists("registration", removable));
+    assertTrue(exists("registration", referenced));
+    assertTrue(exists("identity", removableIdentity));
+    assertTrue(exists("identity", identity));
+    assertEquals(before, dependentRows(table, referenced));
   }
 
   @Test
@@ -331,12 +352,36 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = { "is_transfered = true", "reviewed = now()" })
-  void preservesPreviouslyFlaggedInconsistentRegistrations(final String change) {
-    final long id = registration(identity());
-    jdbc.update("UPDATE registration SET " + change + " WHERE id = ?", id);
-    assertEquals(0, service.cleanupBatch(TODAY, 0).registrations());
-    assertTrue(exists("registration", id));
+  @ValueSource(strings = { "is_transfered", "original_exam_session_id", "quarantine_id", "reviewed" })
+  void historicalFlagsDoNotExcludeEligibleRegistrations(final String column) {
+    final long identity = identity();
+    final long id = registration(identity);
+    switch (column) {
+      case "is_transfered" -> jdbc.update("UPDATE registration SET is_transfered = true WHERE id = ?", id);
+      case "original_exam_session_id" -> jdbc.update(
+        "UPDATE registration SET original_exam_session_id = ? WHERE id = ?",
+        session.getId(),
+        id
+      );
+      case "quarantine_id" -> {
+        quarantineId =
+          tx(() -> {
+            final Quarantine quarantine = Factory.quarantine();
+            quarantine.setDiaryNumber("cleanup-test");
+            em.persist(quarantine);
+            return quarantine.getId();
+          });
+        jdbc.update("UPDATE registration SET quarantine_id = ? WHERE id = ?", quarantineId, id);
+      }
+      case "reviewed" -> jdbc.update("UPDATE registration SET reviewed = now() WHERE id = ?", id);
+      default -> fail("Unknown historical flag");
+    }
+    assertEquals(1, service.cleanupBatch(TODAY, 0).registrations());
+    assertFalse(exists("registration", id));
+    assertFalse(exists("identity", identity));
+    if (quarantineId != null) {
+      assertTrue(exists("quarantine", quarantineId));
+    }
   }
 
   @ParameterizedTest
@@ -367,7 +412,7 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   void referencedRowsDoNotConsumeBatchBudgetOrStarveLaterRows() {
     for (int i = 0; i < AbandonedRegistrationCleanupService.BATCH_SIZE; i++) {
       final long id = registration(null);
-      event(id, "INIT", "STARTED");
+      freeRegistration(id);
     }
     final long removable = registration(identity());
     final var result = service.cleanupBatch(TODAY, 0);

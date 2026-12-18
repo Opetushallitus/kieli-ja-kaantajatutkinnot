@@ -4,8 +4,8 @@ The YKI Java backend removes registrations whose state is `STARTED`, whose `form
 `NULL`, and whose exam date plus two calendar months is on or before the run's Helsinki date.
 The date comes from the current `exam_session_id`, through `exam_session.exam_date_id`.
 Both admission and queue registrations qualify, including legacy registrations without an
-identity. Only registrations without dependent references are deleted. The first run also
-processes existing overdue registrations.
+identity. Candidates exclude registrations referenced by `registration_login_link`, legacy
+`login_link` or `free_registration`. The first run also processes existing overdue registrations.
 
 An exam on 31 December becomes eligible on 28 February (29 February in a leap year).
 The comparison adds months to the exam date; subtracting months from today's date is not
@@ -23,17 +23,17 @@ equivalent at month ends. Registration creation and expiry timestamps do not aff
 - Each transaction inspects at most 100 registrations, with a 30-second transaction timeout.
   At most 100 batches start per run, and no new batch starts after four minutes. ShedLock lasts at most ten minutes.
 - Selection uses ordinary reads, with no explicit `FOR UPDATE`, `FOR SHARE` or `LOCK TABLE`.
-  Referenced registrations are filtered out before batching and do not consume the deletion
-  budget. Each run starts again at the beginning.
+  Registrations referenced by those three tables are filtered out before batching and do not
+  consume the deletion budget. Each run starts again at the beginning.
 
-Each batch commits independently. The registration delete rechecks eligibility and all known
+Each batch commits independently. The registration delete rechecks eligibility and the same three
 references, then returns the identity IDs of registrations actually deleted. Identity deletion
 checks for remaining references in a separate statement in the same transaction. Normal
 PostgreSQL write and foreign-key locks still apply; deletes may wait for concurrent transactions
 subject to the transaction timeout. ShedLock coordinates scheduler instances, not application rows.
 
 A concurrent write can make a candidate ineligible, in which case it is skipped. If a concurrent
-reference or an unexpected deployed foreign key prevents a delete, the whole batch rolls back
+reference or a reference from another table prevents a delete, the whole batch rolls back
 and the run stops. Earlier batches remain committed; the next daily run retries remaining work.
 Repeated failures and run-limit warnings require investigation.
 
@@ -42,17 +42,20 @@ Repeated failures and run-limit warnings require investigation.
 Cleanup only deletes `registration` and directly associated `identity` rows. It never deletes,
 updates or detaches rows in other tables.
 
-A registration is retained if any row references it from:
+A registration is excluded from cleanup if any row references it from:
 
-- `registration_login_link`, legacy `login_link` or `registration_payment_link`
-- `free_registration` or `registration_change_event` (including initial events)
-- `exam_session_ticket`
-- `payment`, `exam_payment_new` or `registration_payment`
-- `registration_evaluation` or `quarantine_review`
+- `registration_login_link`
+- legacy `login_link`
+- `free_registration`
 
-Checks include expired and soft-deleted references. Existing safeguards also retain registrations
-with transfer history or quarantine/review flags. Supporting education data remains untouched
-because its parent `free_registration` reference already prevents registration deletion.
+Checks include expired and soft-deleted references. Transfer history and quarantine/review flags
+do not independently exclude registrations. Supporting education data remains untouched because
+its parent `free_registration` reference already excludes the registration.
+
+Other references, such as payment links, payments, change events, tickets, evaluations or
+quarantine reviews, are not checked by the candidate query. Their foreign keys still prevent
+deletion: a reference to an otherwise eligible registration fails the entire batch rather than
+skipping that registration. Such a failure can recur on subsequent runs until investigated.
 
 Only identities belonging to registrations actually deleted are considered for deletion.
 An identity is preserved while any registration, registration login link or registration
@@ -93,8 +96,8 @@ the new foreign key is installed. It does not execute the cleanup or change stor
 ## Monitoring
 
 Batch logs include deleted registrations and identities, identities retained in that batch,
-and candidates skipped when the delete rechecked eligibility/references. Referenced registrations
-excluded during selection are not included in the skipped count; use the preflight script to
+and candidates skipped when the delete rechecked eligibility/references. Registrations
+excluded by the three reference checks during selection are not included in the skipped count; use the preflight script to
 count them. An identity shared across batches may be retained in one batch and deleted later.
 
 Failures use `[ERROR_SCHEDULED_TASK]`. Run-limit warnings indicate that work may remain.
@@ -108,8 +111,9 @@ ShedLock age records execution attempts, not successful completion; inspect fail
 ## Verification
 
 From `backend/yki`, run `./mvnw verify` with Docker available. The PostgreSQL cleanup tests
-cover calendar boundaries, exact form/state scope, preservation of every dependent table,
-shared identities, statistics, batch progression, idempotency and rollback. Concurrent-writer
+cover calendar boundaries, exact form/state scope, the three pre-submission reference exclusions,
+rollback for other references, deletion despite historical flags, shared identities, statistics,
+batch progression and idempotency. Concurrent-writer
 tests verify that selection does not block changes and deletion rechecks state, form, exam date
 and references, uses the identity returned by the delete, and preserves referential integrity. Scheduler tests cover the Helsinki date, enablement,
 bounded runs, retry after failure and monitoring thresholds.

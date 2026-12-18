@@ -24,19 +24,9 @@ public class AbandonedRegistrationCleanupRepository {
       SELECT 1 FROM exam_session es JOIN exam_date ed ON ed.id = es.exam_date_id
       WHERE es.id = r.exam_session_id AND ed.exam_date + INTERVAL '2 months' <= :today
     )
-    AND NOT r.is_transfered AND r.original_exam_session_id IS NULL
-    AND r.quarantine_id IS NULL AND r.reviewed IS NULL
     AND NOT EXISTS (SELECT 1 FROM registration_login_link l WHERE l.registration_id = r.id)
     AND NOT EXISTS (SELECT 1 FROM login_link l WHERE l.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM registration_payment_link l WHERE l.registration_id = r.id)
     AND NOT EXISTS (SELECT 1 FROM free_registration f WHERE f.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM registration_change_event e WHERE e.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM exam_session_ticket t WHERE t.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM payment p WHERE p.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM exam_payment_new p WHERE p.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM registration_payment p WHERE p.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM registration_evaluation e WHERE e.registration_id = r.id)
-    AND NOT EXISTS (SELECT 1 FROM quarantine_review q WHERE q.registration_id = r.id)
     """;
 
   @PersistenceContext
