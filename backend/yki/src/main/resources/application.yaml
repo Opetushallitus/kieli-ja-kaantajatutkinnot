@@ -110,6 +110,9 @@ app:
     registration-queue-handler:
       # Only false for tests, otherwise decided by a runtime flag
       enabled: true
+    registration-state-handler:
+      # Only false for tests
+      enabled: true
 host:
   alb: ${virkailija.host.alb:localhost:${server.port}}
 cas:

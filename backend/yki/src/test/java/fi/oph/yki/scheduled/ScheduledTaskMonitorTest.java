@@ -28,6 +28,8 @@ class ScheduledTaskMonitorTest {
 
     verify(taskLockRepository).findAgeInSeconds("REGISTRATION_QUEUE_HANDLER");
     verify(taskLockRepository).findAgeInSeconds("PERSONS_SYNC_HANDLER");
+    verify(taskLockRepository).findAgeInSeconds("REGISTRATION_STATE_HANDLER");
+    verify(shedLockRepository).findAgeInSeconds("registrationStateHandler");
     verify(shedLockRepository).findAgeInSeconds("personsSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("participantsSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("examSessionSolkiSyncHandler");

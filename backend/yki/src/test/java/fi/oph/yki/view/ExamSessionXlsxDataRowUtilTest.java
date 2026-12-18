@@ -100,6 +100,10 @@ public class ExamSessionXlsxDataRowUtilTest {
       ExamSessionXlsxDataRowUtil.getSheet(createRegistration(RegistrationState.EXPIRED, RegistrationKind.QUEUE))
     );
     assertEquals(
+      Optional.of(ExamSessionXlsxDataRowUtil.Sheet.QUEUED),
+      ExamSessionXlsxDataRowUtil.getSheet(createRegistration(RegistrationState.EXPIRED_QUEUE, RegistrationKind.QUEUE))
+    );
+    assertEquals(
       Optional.of(ExamSessionXlsxDataRowUtil.Sheet.PAID_AND_CANCELLED),
       ExamSessionXlsxDataRowUtil.getSheet(
         createRegistration(RegistrationState.PAID_AND_CANCELLED, RegistrationKind.ADMISSION)
@@ -112,6 +116,18 @@ public class ExamSessionXlsxDataRowUtilTest {
     assertEquals(
       Optional.of(ExamSessionXlsxDataRowUtil.Sheet.CANCELLED_OR_EXPIRED),
       ExamSessionXlsxDataRowUtil.getSheet(createRegistration(RegistrationState.EXPIRED, RegistrationKind.ADMISSION))
+    );
+    assertEquals(
+      Optional.of(ExamSessionXlsxDataRowUtil.Sheet.CANCELLED_OR_EXPIRED),
+      ExamSessionXlsxDataRowUtil.getSheet(
+        createRegistration(RegistrationState.EXPIRED_NOT_PAID, RegistrationKind.ADMISSION)
+      )
+    );
+    assertEquals(
+      Optional.of(ExamSessionXlsxDataRowUtil.Sheet.CANCELLED_OR_EXPIRED),
+      ExamSessionXlsxDataRowUtil.getSheet(
+        createRegistration(RegistrationState.EXPIRED_NOT_SUBMITTED, RegistrationKind.ADMISSION)
+      )
     );
     assertEquals(
       Optional.empty(),
@@ -169,6 +185,24 @@ public class ExamSessionXlsxDataRowUtilTest {
     assertEquals(
       "Peruttu, jonotus loppunut",
       ExamSessionXlsxDataRowUtil.stateToText(createRegistration(RegistrationState.EXPIRED, RegistrationKind.QUEUE))
+    );
+    assertEquals(
+      "Ilmoittautumista ei lähetetty",
+      ExamSessionXlsxDataRowUtil.stateToText(
+        createRegistration(RegistrationState.EXPIRED_NOT_SUBMITTED, RegistrationKind.ADMISSION)
+      )
+    );
+    assertEquals(
+      "Erääntynyt, ilmoittautumista ei maksettu",
+      ExamSessionXlsxDataRowUtil.stateToText(
+        createRegistration(RegistrationState.EXPIRED_NOT_PAID, RegistrationKind.ADMISSION)
+      )
+    );
+    assertEquals(
+      "Peruttu, jonotus loppunut",
+      ExamSessionXlsxDataRowUtil.stateToText(
+        createRegistration(RegistrationState.EXPIRED_QUEUE, RegistrationKind.QUEUE)
+      )
     );
 
     final Registration freeRegistration = createRegistration(RegistrationState.COMPLETED, RegistrationKind.ADMISSION);

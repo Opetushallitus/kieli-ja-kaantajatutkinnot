@@ -53,7 +53,10 @@ public class ScheduledTaskMonitor {
     "examSessionSolkiSyncHandler",
     Duration.ofHours(3), // interval: 59min
     "syncOnrPersonDataHandler",
-    Duration.ofHours(3) // interval: 60min
+    Duration.ofHours(3), // interval: 60min
+    // Runs side by side with the legacy REGISTRATION_STATE_HANDLER, which is monitored above
+    "registrationStateHandler",
+    Duration.ofMinutes(10) // interval: 60s
   );
 
   private final TaskLockRepository taskLockRepository;

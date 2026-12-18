@@ -80,6 +80,9 @@
                 "QUEUE_CANCELLED": "Jonotus peruttu",
                 "COMPLETED": "Maksanut",
                 "EXPIRED": "Erääntynyt",
+                "EXPIRED_NOT_SUBMITTED": "Ilmoittautumista ei lähetetty",
+                "EXPIRED_NOT_PAID": "Erääntynyt, ilmoittautumista ei maksettu",
+                "EXPIRED_QUEUE": "Peruttu, jonotus loppunut",
                 "PAID_AND_CANCELLED": "Maksanut ja peruttu",
                 "SUBMITTED": "Ei Maksanut"
               }
@@ -515,6 +518,9 @@
               "CANCELLED": "Peruttu",
               "COMPLETED": "Maksanut",
               "EXPIRED": "Erääntynyt",
+              "EXPIRED_NOT_SUBMITTED": "Ilmoittautumista ei lähetetty",
+              "EXPIRED_NOT_PAID": "Erääntynyt, ilmoittautumista ei maksettu",
+              "EXPIRED_QUEUE": "Peruttu, jonotus loppunut",
               "PAID_AND_CANCELLED": "Maksanut ja peruttu",
               "SUBMITTED": "Ei Maksanut",
               "UNKNOWN": "Tuntematon"

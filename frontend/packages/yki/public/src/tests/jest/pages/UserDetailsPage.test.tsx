@@ -175,6 +175,28 @@ describe('UserDetailsPage registration queue closure', () => {
     },
   );
 
+  it('shows an EXPIRED_QUEUE registration as an ended queue', () => {
+    renderRegistration({
+      state: RegistrationStates.ExpiredQueue,
+      queueEnded: true,
+    });
+
+    expect(screen.getByText('Peruttu, jonotus loppunut')).toBeVisible();
+    expect(screen.queryByText(/Jonossa \(sija/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    RegistrationStates.ExpiredNotPaid,
+    RegistrationStates.ExpiredNotSubmitted,
+  ])('shows an admission in %s as a generic cancellation', (state) => {
+    renderRegistration({ kind: RegistrationKind.Admission, state });
+
+    expect(screen.getByText('Peruttu')).toBeVisible();
+    expect(
+      screen.queryByText('Peruttu, jonotus loppunut'),
+    ).not.toBeInTheDocument();
+  });
+
   it('shows an expired admission as a generic cancellation', () => {
     renderRegistration({
       kind: RegistrationKind.Admission,

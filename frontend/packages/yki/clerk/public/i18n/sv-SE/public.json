@@ -80,6 +80,9 @@
                 "QUEUE_CANCELLED": "Köplats annullerad",
                 "COMPLETED": "Betald",
                 "EXPIRED": "Förfallen",
+                "EXPIRED_NOT_SUBMITTED": "Anmälan skickades inte",
+                "EXPIRED_NOT_PAID": "Förfallen, anmälan betalades inte",
+                "EXPIRED_QUEUE": "Annullerad, kötiden har gått ut",
                 "PAID_AND_CANCELLED": "Betald och annullerad",
                 "SUBMITTED": "Inte betald"
               }
@@ -532,6 +535,9 @@
               "CANCELLED": "Annullerad",
               "COMPLETED": "Betald",
               "EXPIRED": "Förfallen",
+              "EXPIRED_NOT_SUBMITTED": "Anmälan skickades inte",
+              "EXPIRED_NOT_PAID": "Förfallen, anmälan betalades inte",
+              "EXPIRED_QUEUE": "Annullerad, kötiden har gått ut",
               "PAID_AND_CANCELLED": "Betald och annullerad",
               "SUBMITTED": "Inte betald",
               "UNKNOWN": "Okänd"

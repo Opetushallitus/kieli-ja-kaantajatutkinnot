@@ -70,6 +70,15 @@ export const PastReviewsListing = ({
       <BlockIcon fontSize="large" color="error" />
     ),
     [RegistrationStates.Expired]: <BlockIcon fontSize="large" color="error" />,
+    [RegistrationStates.ExpiredNotSubmitted]: (
+      <BlockIcon fontSize="large" color="error" />
+    ),
+    [RegistrationStates.ExpiredNotPaid]: (
+      <BlockIcon fontSize="large" color="error" />
+    ),
+    [RegistrationStates.ExpiredQueue]: (
+      <BlockIcon fontSize="large" color="error" />
+    ),
     [RegistrationStates.Submitted]: (
       <WarningIcon fontSize="large" color="warning" />
     ),
