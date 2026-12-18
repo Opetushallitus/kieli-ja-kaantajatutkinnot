@@ -214,6 +214,7 @@
         "queueEnded": "Köanmälan avslutad",
         "buttons": {
           "downloadExcel": "Ladda ner Excel",
+          "downloadPaymentReport": "Ladda ner betalningsrapport",
           "onlyPaid": "Visa endast betalda",
           "edit": "Redigera",
           "participants": "Anmälda: {{count}} / {{max}}",
@@ -438,9 +439,10 @@
         }
       },
       "clerkPaymentReport": {
-        "description": "Välj datumintervallet för vilka du vill granska genomförda examensavgifter. Som standard är hela föregående månad vald. Observera att eventuellt i efterhand återbetalade examensavgifter fortfarande visas i rapporten som betalda.",
+        "description": "Välj de examensdatum för vilka du vill granska anordnarnas faktureringsrätt. Som standard är hela föregående månad vald. Du kan också avgränsa rapporten enligt anordnare. Rapporten innehåller betalda anmälningar, även sådana som har annullerats efter betalningen. Avgiftsfria anmälningar ingår i rapporten, men ingen anordnarersättning beräknas för dem.",
         "download": "Skapa rapport (.xlsx)",
         "from": "Från",
+        "organizer": "Anordnare",
         "title": "Rapportering av examensavgifter",
         "to": "Till",
         "toasts": {

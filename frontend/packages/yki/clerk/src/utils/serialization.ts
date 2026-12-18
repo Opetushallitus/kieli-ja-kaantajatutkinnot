@@ -28,6 +28,7 @@ import {
   ClerkOrganizerResponse,
 } from 'interfaces/clerkOrganizer';
 import { FindByOidsOrganizationResponse } from 'interfaces/clerkOrganizerRegistry';
+import { ClerkPaymentReportExportParams } from 'interfaces/clerkPaymentReport';
 import {
   ClerkActiveQuarantine,
   ClerkActiveQuarantineResponse,
@@ -134,6 +135,19 @@ export class SerializationUtils {
     if (params.municipality) {
       searchParams.append('municipality', params.municipality);
     }
+
+    return searchParams;
+  }
+
+  static serializeClerkPaymentReportExportParams(
+    params: ClerkPaymentReportExportParams,
+  ): URLSearchParams {
+    const searchParams = new URLSearchParams();
+    searchParams.append('from', params.from);
+    searchParams.append('to', params.to);
+    params.organizers.forEach((value) =>
+      searchParams.append('organizers', value),
+    );
 
     return searchParams;
   }

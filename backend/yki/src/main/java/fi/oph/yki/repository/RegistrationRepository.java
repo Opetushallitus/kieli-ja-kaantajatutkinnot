@@ -193,6 +193,63 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
   );
 
   /**
+   * Report registrations by exam date, including those cancelled after payment. Free registrations
+   * are flagged for zero compensation. A registration with several paid payments comes back once
+   * for each payment.
+   */
+  @Query(
+    nativeQuery = true,
+    value = """
+      SELECT
+        r.id                               AS registrationId,
+        CAST(r.state AS text)              AS registrationState,
+        (fr.free_registration_id IS NOT NULL) AS freeRegistration,
+        fr.source                          AS frSource,
+        fr.is_foreign                      AS frIsForeign,
+        fr.matriculation_exam              AS frMatriculationExam,
+        fr.eb                              AS frEb,
+        fr.dia                             AS frDia,
+        fr.higher_education_concluded      AS frHigherEducationConcluded,
+        fr.higher_education_enrolled       AS frHigherEducationEnrolled,
+        p.oid                              AS personOid,
+        p.last_name                        AS lastName,
+        p.first_name                       AS firstName,
+        p.email                            AS email,
+        (epn.paid_at AT TIME ZONE 'UTC')   AS paidAt,
+        epn.reference                      AS reference,
+        es.id                              AS examSessionId,
+        CAST(es.type AS text)              AS examSessionType,
+        CAST(r.partial_exam_type AS text)  AS partialExamType,
+        ed.exam_date                       AS examDate,
+        oed.exam_date                      AS originalExamDate,
+        es.language_code                   AS languageCode,
+        es.level_code                      AS levelCode,
+        o.oid                              AS organizerOid
+      FROM registration r
+      INNER JOIN person p           ON r.person_oid = p.oid
+      INNER JOIN exam_session es    ON r.exam_session_id = es.id
+      INNER JOIN exam_date ed       ON es.exam_date_id = ed.id
+      INNER JOIN organizer o        ON es.organizer_id = o.id
+      LEFT  JOIN exam_session oes   ON r.original_exam_session_id = oes.id
+      LEFT  JOIN exam_date oed      ON oes.exam_date_id = oed.id
+      LEFT  JOIN free_registration fr ON fr.registration_id = r.id
+      LEFT  JOIN exam_payment_new epn ON epn.registration_id = r.id AND epn.state = 'PAID'
+      WHERE r.state IN ('COMPLETED', 'PAID_AND_CANCELLED')
+        AND (CAST(:examSessionId AS bigint) IS NULL OR es.id = :examSessionId)
+        AND ed.exam_date >= :from
+        AND ed.exam_date <= :to
+        AND (CAST(:organizers AS text[]) IS NULL OR o.oid = ANY(CAST(:organizers AS text[])))
+      ORDER BY r.id, epn.paid_at
+      """
+  )
+  List<PaymentReportProjection> findPaymentReportRows(
+    @Param("from") LocalDate from,
+    @Param("to") LocalDate to,
+    @Param("organizers") String[] organizers,
+    @Param("examSessionId") Long examSessionId
+  );
+
+  /**
    * The last day a registration lifted from the queue can be paid, as shown in its email.
    * {@code expires_at} is {@code at_midnight(d)}, the end of day d in Helsinki, so the day to show
    * is the one before {@code expires_at}'s Helsinki date. Computed here rather than from

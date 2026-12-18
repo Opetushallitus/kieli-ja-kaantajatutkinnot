@@ -680,4 +680,95 @@
             <column name="onr_last_sync_at" type="TIMESTAMP WITH TIME ZONE"/>
         </addColumn>
     </changeSet>
+    <changeSet id="2026-12-04-add-organizer-compensation-schedule" author="kimmotaskinen-knowit">
+        <createTable tableName="organizer_compensation_schedule">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="effective_from" type="DATE">
+                <constraints nullable="false" unique="true"/>
+            </column>
+        </createTable>
+        <createTable tableName="organizer_compensation_rate">
+            <column name="id" type="BIGSERIAL" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="schedule_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="organizer_compensation_rate_schedule_fk"
+                             references="organizer_compensation_schedule(id)"/>
+            </column>
+            <column name="language_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="level_code" type="VARCHAR(5)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="full_exam" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="read" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="listen" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="write" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="speak" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint tableName="organizer_compensation_rate"
+                             columnNames="schedule_id,language_code,level_code"
+                             constraintName="organizer_compensation_rate_schedule_language_level_key"/>
+        <sql>
+            ALTER TABLE organizer_compensation_rate
+            ADD CONSTRAINT organizer_compensation_rate_nonnegative
+            CHECK (full_exam &gt;= 0 AND read &gt;= 0 AND listen &gt;= 0 AND write &gt;= 0 AND speak &gt;= 0);
+        </sql>
+    </changeSet>
+    <changeSet id="2026-12-08-organizer-compensation-by-level" author="kimmotaskinen-knowit">
+        <preConditions onFail="HALT" onFailMessage="Organizer compensation rates differ by language. Reconcile amounts per schedule and level before migrating.">
+            <sqlCheck expectedResult="0">
+                SELECT count(*) FROM (
+                    SELECT schedule_id, level_code
+                    FROM organizer_compensation_rate
+                    GROUP BY schedule_id, level_code
+                    HAVING count(DISTINCT (full_exam, read, listen, write, speak)) &gt; 1
+                ) conflicting_rates
+            </sqlCheck>
+        </preConditions>
+        <sql>
+            DELETE FROM organizer_compensation_rate duplicate
+            USING organizer_compensation_rate retained
+            WHERE duplicate.schedule_id = retained.schedule_id
+              AND duplicate.level_code = retained.level_code
+              AND duplicate.id &gt; retained.id;
+        </sql>
+        <dropUniqueConstraint tableName="organizer_compensation_rate"
+                              constraintName="organizer_compensation_rate_schedule_language_level_key"/>
+        <dropColumn tableName="organizer_compensation_rate" columnName="language_code"/>
+        <addUniqueConstraint tableName="organizer_compensation_rate"
+                             columnNames="schedule_id,level_code"
+                             constraintName="organizer_compensation_rate_schedule_level_key"/>
+    </changeSet>
+    <changeSet id="2026-12-08-initial-organizer-compensation-rates" author="kimmotaskinen-knowit">
+        <sql>
+            WITH schedule AS (
+                INSERT INTO organizer_compensation_schedule (effective_from)
+                VALUES (DATE '2026-12-08')
+                RETURNING id
+            )
+            INSERT INTO organizer_compensation_rate
+                (schedule_id, level_code, full_exam, read, listen, write, speak)
+            SELECT schedule.id, rates.level_code, rates.full_exam, rates.read, rates.listen, rates.write, rates.speak
+            FROM schedule
+            CROSS JOIN (VALUES
+                ('PERUS', 91.00, 16.00, 16.00, 26.00, 32.00),
+                ('KESKI', 80.00, 14.00, 14.00, 23.00, 28.00),
+                ('YLIN', 121.00, 22.00, 22.00, 35.00, 42.00)
+            ) AS rates(level_code, full_exam, read, listen, write, speak);
+        </sql>
+    </changeSet>
 </databaseChangeLog>

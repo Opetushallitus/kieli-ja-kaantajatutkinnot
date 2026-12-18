@@ -17,7 +17,6 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.web.servlet.view.document.AbstractXlsxView;
 
 public class StatisticsXlsxView extends AbstractXlsxView {
@@ -61,7 +60,7 @@ public class StatisticsXlsxView extends AbstractXlsxView {
   private void writeExcel(final Workbook workbook) {
     final Sheet sheet = workbook.createSheet("Tilastot");
 
-    createExcelHeader((XSSFWorkbook) workbook, sheet, HEADERS);
+    createExcelHeader(workbook, sheet, HEADERS);
 
     for (int i = 0; i < rows.size(); i++) {
       final Row row = sheet.createRow(i + 1);
