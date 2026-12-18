@@ -974,4 +974,17 @@ $$ LANGUAGE plpgsql
             <column name="onr_last_sync_at" type="TIMESTAMP WITH TIME ZONE"/>
         </addColumn>
     </changeSet>
+    <!-- Draft education details can be written before submission. Enforce the parent reference
+         so a concurrent write cannot leave an orphan during registration cleanup. NOT VALID
+         preserves any existing orphans for separate review while enforcing all new writes. -->
+    <changeSet id="2026-12-18-protect-free-registration-parent" author="codex">
+        <sql>
+            ALTER TABLE free_registration
+                ADD CONSTRAINT fk_free_registration_registration
+                FOREIGN KEY (registration_id) REFERENCES registration(id) NOT VALID;
+        </sql>
+        <rollback>
+            <dropForeignKeyConstraint baseTableName="free_registration" constraintName="fk_free_registration_registration"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

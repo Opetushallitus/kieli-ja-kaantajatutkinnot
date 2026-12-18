@@ -11,6 +11,8 @@ spring:
           time_zone: UTC
 app:
   scheduling:
+    abandoned-registration-cleanup:
+      enabled: false
     registration-queue-handler:
       enabled: false
 # Distinct values, one with cents, so that a wrong pick or sum and a lost decimal both show.
