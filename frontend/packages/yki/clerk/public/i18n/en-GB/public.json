@@ -272,7 +272,6 @@
             "saveButton": "Tallenna muutokset",
             "title": "Muokkaa tutkintotilaisuutta",
             "toasts": {
-              "saveFailed": "Muutosten tallentaminen epäonnistui",
               "saveSuccess": "Muutokset tallennettu onnistuneesti"
             }
           },

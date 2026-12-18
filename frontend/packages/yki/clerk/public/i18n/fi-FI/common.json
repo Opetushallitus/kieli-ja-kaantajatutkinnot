@@ -52,6 +52,7 @@
           "examDateHasEvaluations": "Tutkintopäivää ei voi poistaa, koska siihen on liitetty tarkistusarviointeja",
           "examDateHasSessions": "Tutkintopäivää ei voi poistaa, koska siihen on liitetty tutkintotilaisuuksia",
           "examDateRegistrationEndBeforeStart": "Ilmoittautumisen päättymispäivän on oltava alkamispäivän jälkeen",
+          "examSessionStartTimeNotAllowed": "Osakokeen alkamisaika ei ole sallittu. Tekstin tai puheen ymmärtämisen osakoe alkaa klo 8–13 tai 15–18, kirjoittamisen tai puhumisen osakoe klo 14–16.",
           "generic": "Tapahtui odottamaton virhe. Yritä uudestaan hetken kuluttua.",
           "quarantineInvalidSsn": "Henkilötunnus on virheellinen",
           "quarantineMissingSsnAndBirthdate": "Syntymäaika tai henkilötunnus on annettava",
@@ -71,6 +72,7 @@
         "loadingExamDatesFailed": "Tutkintopäivien lataaminen epäonnistui",
         "loadingFailed": "Tietojen lataaminen epäonnistui.",
         "mismatchingEmails": "Sähköpostiosoitekenttien sisällöt eivät vastaa toisiaan",
+        "savingExamSessionFailed": "Muutosten tallentaminen epäonnistui",
         "registration": {
           "alreadyRegistered": "Voit ilmoittautua vain yhteen YKI-testiin.",
           "examSessionFull": "Tutkinto on täynnä",
