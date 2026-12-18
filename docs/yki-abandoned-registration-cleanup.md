@@ -4,7 +4,8 @@ The YKI Java backend removes registrations whose state is `STARTED`, whose `form
 `NULL`, and whose exam date plus two calendar months is on or before the run's Helsinki date.
 The date comes from the current `exam_session_id`, through `exam_session.exam_date_id`.
 Both admission and queue registrations qualify, including legacy registrations without an
-identity. The first run also processes existing overdue registrations.
+identity. Only registrations without dependent references are deleted. The first run also
+processes existing overdue registrations.
 
 An exam on 31 December becomes eligible on 28 February (29 February in a leap year).
 The comparison adds months to the exam date; subtracting months from today's date is not
@@ -20,29 +21,38 @@ equivalent at month ends. Registration creation and expiry timestamps do not aff
   The Spring environment-variable equivalent is
   `APP_SCHEDULING_ABANDONEDREGISTRATIONCLEANUP_ENABLED`.
 - Each transaction inspects at most 100 registrations, with a 30-second transaction timeout.
-  At most 100 batches start per run,
-  and no new batch starts after four minutes. ShedLock lasts at most ten minutes.
-- Locked registrations, sessions and exam dates are skipped and retried on a later run.
-  The cursor advances past inconsistent records within a run. Each daily run starts again
-  at the beginning, so skipped records are reconsidered.
+  At most 100 batches start per run, and no new batch starts after four minutes. ShedLock lasts at most ten minutes.
+- Selection uses ordinary reads, with no explicit `FOR UPDATE`, `FOR SHARE` or `LOCK TABLE`.
+  Referenced registrations are filtered out before batching and do not consume the deletion
+  budget. Each run starts again at the beginning.
 
-Each batch commits independently. A failed batch rolls back all its changes, ends that run,
-and is retried on the next run. Previously committed batches remain committed. Persistent
-inconsistencies or repeated run-limit warnings require investigation; they can consume the
-daily processing budget and delay later candidates.
+Each batch commits independently. The registration delete rechecks eligibility and all known
+references, then returns the identity IDs of registrations actually deleted. Identity deletion
+checks for remaining references in a separate statement in the same transaction. Normal
+PostgreSQL write and foreign-key locks still apply; deletes may wait for concurrent transactions
+subject to the transaction timeout. ShedLock coordinates scheduler instances, not application rows.
+
+A concurrent write can make a candidate ineligible, in which case it is skipped. If a concurrent
+reference or an unexpected deployed foreign key prevents a delete, the whole batch rolls back
+and the run stops. Earlier batches remain committed; the next daily run retries remaining work.
+Repeated failures and run-limit warnings require investigation.
 
 ## Related records
 
-Cleanup explicitly deletes registration-specific login links (both new and legacy), payment
-links, draft `free_registration` education details and initial change events. It clears the
-registration reference on `exam_session_ticket` while preserving the ticket itself.
+Cleanup only deletes `registration` and directly associated `identity` rows. It never deletes,
+updates or detaches rows in other tables.
 
-Registrations with payments, evaluations, quarantine/review references, transfer history,
-non-initial change events, or draft education records referenced by another registration are
-preserved and counted as inconsistent. The `free_attachment`, `free_comment` and
-`free_supplement_req` models have no table migrations in this repository. Where those tables
-exist, their associated applications are also preserved for investigation. Supporting files
-are not deleted by this feature.
+A registration is retained if any row references it from:
+
+- `registration_login_link`, legacy `login_link` or `registration_payment_link`
+- `free_registration` or `registration_change_event` (including initial events)
+- `exam_session_ticket`
+- `payment`, `exam_payment_new` or `registration_payment`
+- `registration_evaluation` or `quarantine_review`
+
+Checks include expired and soft-deleted references. Existing safeguards also retain registrations
+with transfer history or quarantine/review flags. Supporting education data remains untouched
+because its parent `free_registration` reference already prevents registration deletion.
 
 Only identities belonging to registrations actually deleted are considered for deletion.
 An identity is preserved while any registration, registration login link or registration
@@ -68,7 +78,7 @@ attempts deliberately remain outside this phase.
    with the environment's usual database connection. The script prints counts and schema
    information, not names, addresses, form contents or link codes.
 3. Compare the deployed foreign keys with the dependency handling above. Investigate
-   additional references and inconsistent records before enabling deletion. The repository's
+   additional references and unexpected historical data before enabling deletion. The repository's
    schema snapshot does not prove that every deployed database has identical constraints.
 4. Inspect the script's query plan and existing indexes against the actual data volume.
    In particular, check candidate selection and child-table `registration_id` / `identity_id`
@@ -82,13 +92,13 @@ the new foreign key is installed. It does not execute the cleanup or change stor
 
 ## Monitoring
 
-Batch logs include counts of deleted registrations, identities, links, draft education rows,
-events and released tickets, plus identities retained in that batch. An identity shared
-across multiple batches may be retained in one batch and removed by a later batch; the
-retained count is not a permanent-retention total.
+Batch logs include deleted registrations and identities, identities retained in that batch,
+and candidates skipped when the delete rechecked eligibility/references. Referenced registrations
+excluded during selection are not included in the skipped count; use the preflight script to
+count them. An identity shared across batches may be retained in one batch and deleted later.
 
-Failures and inconsistent candidates use `[ERROR_SCHEDULED_TASK]`. Run-limit warnings indicate
-that work may remain. No forms, email addresses or link codes are logged by cleanup.
+Failures use `[ERROR_SCHEDULED_TASK]`. Run-limit warnings indicate that work may remain.
+No forms, email addresses or link codes are logged by cleanup.
 
 `ScheduledTaskMonitor` checks this job only when both V2 and cleanup are enabled. Its maximum age is 26 hours,
 allowing for the 25-hour autumn DST day. A missing lock row has a 26-hour startup grace
@@ -98,7 +108,8 @@ ShedLock age records execution attempts, not successful completion; inspect fail
 ## Verification
 
 From `backend/yki`, run `./mvnw verify` with Docker available. The PostgreSQL cleanup tests
-cover calendar boundaries, exact form/state scope, dependent deletion, shared identities,
-preserved historical data, batch progression, idempotency, rollback, concurrent submission
-and concurrent education saves. Scheduler tests cover the Helsinki date, enablement,
+cover calendar boundaries, exact form/state scope, preservation of every dependent table,
+shared identities, statistics, batch progression, idempotency and rollback. Concurrent-writer
+tests verify that selection does not block changes and deletion rechecks state, form, exam date
+and references, uses the identity returned by the delete, and preserves referential integrity. Scheduler tests cover the Helsinki date, enablement,
 bounded runs, retry after failure and monitoring thresholds.
