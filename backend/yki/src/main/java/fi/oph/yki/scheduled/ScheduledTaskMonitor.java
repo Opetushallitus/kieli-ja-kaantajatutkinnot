@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.lang.NonNull;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -60,6 +61,12 @@ public class ScheduledTaskMonitor {
   private final ShedLockRepository shedLockRepository;
   private final RuntimeFlagRepository runtimeFlagRepository;
 
+  @Value("${app.scheduling.abandoned-registration-cleanup.enabled:false}")
+  private boolean abandonedRegistrationCleanupEnabled;
+
+  private final long startedAtNanos = System.nanoTime();
+  private static final Duration CLEANUP_MAX_AGE = Duration.ofHours(26);
+
   @Scheduled(cron = Constants.SCHEDULED_TASK_MONITOR_CRON)
   @SchedulerLock(name = "scheduledTaskMonitor", lockAtLeastFor = LOCK_AT_LEAST, lockAtMostFor = LOCK_AT_MOST)
   public void monitorScheduledTasks() {
@@ -75,6 +82,15 @@ public class ScheduledTaskMonitor {
     MONITORED_SHEDLOCK_TASKS.forEach((@NonNull final String task, final Duration maxAge) ->
       checkAge(task, maxAge, shedLockRepository.findAgeInSeconds(task), "shedlock")
     );
+    if (abandonedRegistrationCleanupEnabled) {
+      final String task = AbandonedRegistrationCleanupScheduledTask.LOCK_NAME;
+      final Double age = shedLockRepository.findAgeInSeconds(task);
+      // The first daily cron may be almost 25 hours away across the autumn DST change.
+      // Existing lock rows are still checked immediately, including after a restart.
+      if (age != null || System.nanoTime() - startedAtNanos > CLEANUP_MAX_AGE.toNanos()) {
+        checkAge(task, CLEANUP_MAX_AGE, age, "shedlock");
+      }
+    }
   }
 
   // Age is computed by the database itself (CURRENT_TIMESTAMP - last run, in the same query) so
