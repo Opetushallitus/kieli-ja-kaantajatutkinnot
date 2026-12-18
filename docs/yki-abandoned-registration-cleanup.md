@@ -19,8 +19,8 @@ equivalent at month ends. Registration creation and expiry timestamps do not aff
   `false` in the PostgreSQL test profile. Override it to `false` to disable the job.
   The Spring environment-variable equivalent is
   `APP_SCHEDULING_ABANDONEDREGISTRATIONCLEANUP_ENABLED`.
-- Each transaction inspects at most 100 registrations, with a 30-second transaction timeout,
-  20-second statement timeout and 2-second lock timeout. At most 100 batches start per run,
+- Each transaction inspects at most 100 registrations, with a 30-second transaction timeout.
+  At most 100 batches start per run,
   and no new batch starts after four minutes. ShedLock lasts at most ten minutes.
 - Locked registrations, sessions and exam dates are skipped and retried on a later run.
   The cursor advances past inconsistent records within a run. Each daily run starts again

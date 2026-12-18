@@ -19,9 +19,6 @@ public class AbandonedRegistrationCleanupRepository {
   private final NamedParameterJdbcTemplate jdbc;
 
   public List<Candidate> lockCandidates(final LocalDate today, final long afterId, final int limit) {
-    // Keep an individual statement/lock wait bounded as well as the surrounding transaction.
-    jdbc.getJdbcTemplate().execute("SET LOCAL statement_timeout = '20s'");
-    jdbc.getJdbcTemplate().execute("SET LOCAL lock_timeout = '2s'");
     return jdbc.query(
       """
       SELECT r.id, r.identity_id
