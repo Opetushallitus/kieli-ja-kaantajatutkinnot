@@ -73,23 +73,12 @@ public class AbandonedRegistrationCleanupScheduledTask {
         skipped += result.skipped();
         LOG.info(
           "Abandoned registration cleanup committed batch: {} registrations, {} identities, {} retained identities, " +
-          "{} login links, {} payment links, {} draft education records, {} change events, {} released tickets",
+          "{} candidates skipped after rechecking eligibility and references",
           result.registrations(),
           result.identities(),
           result.retainedIdentities(),
-          result.loginLinks(),
-          result.paymentLinks(),
-          result.freeRegistrations(),
-          result.changeEvents(),
-          result.releasedTickets()
+          result.skipped()
         );
-        if (result.skipped() > 0) {
-          LOG.warn(
-            "Abandoned registration cleanup skipped {} inconsistent registrations through id {} [ERROR_SCHEDULED_TASK]",
-            result.skipped(),
-            afterId
-          );
-        }
       }
       LOG.warn("Abandoned registration cleanup reached its run limit; remaining candidates will be retried next run");
     } catch (final Exception e) {

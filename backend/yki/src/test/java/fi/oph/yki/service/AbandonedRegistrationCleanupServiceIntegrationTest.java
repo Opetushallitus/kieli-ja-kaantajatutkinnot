@@ -16,6 +16,7 @@ import fi.oph.yki.model.Identity;
 import fi.oph.yki.model.Organizer;
 import fi.oph.yki.model.Participant;
 import fi.oph.yki.model.Person;
+import fi.oph.yki.model.Quarantine;
 import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.repository.AbandonedRegistrationCleanupRepository;
@@ -27,7 +28,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -87,6 +90,7 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   private Person person;
   private Participant participant;
   private Organizer organizer;
+  private Long quarantineId;
   private final List<Long> identities = new ArrayList<>();
 
   @BeforeEach
@@ -113,13 +117,8 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
 
   @AfterEach
   void tearDown() {
-    // Test-only tables exercise deployments with extra dependencies and rollback on a new FK.
-    for (final String table : List.of(
-      "cleanup_unknown_reference",
-      "free_attachment",
-      "free_comment",
-      "free_supplement_req"
-    )) {
+    // Test-only references verify rollback when an unexpected deployed constraint blocks deletion.
+    for (final String table : List.of("cleanup_unknown_reference", "cleanup_unknown_identity_reference")) {
       jdbc.execute("DROP TABLE IF EXISTS " + table);
     }
     for (final String table : List.of(
@@ -151,6 +150,9 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     jdbc.update("DELETE FROM exam_date WHERE id = ?", date.getId());
     jdbc.update("DELETE FROM person WHERE oid = ?", person.getOid());
     jdbc.update("DELETE FROM participant WHERE id = ?", participant.getId());
+    if (quarantineId != null) {
+      jdbc.update("DELETE FROM quarantine WHERE id = ?", quarantineId);
+    }
   }
 
   @ParameterizedTest
@@ -211,33 +213,13 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   }
 
   @Test
-  void removesOnlyDependentDataAndPreservesCompletedStatistics() {
+  void preservesReferencedRegistrationsAndCompletedStatistics() {
     final long identity = identity();
-    final long abandoned = registration(identity);
+    final long referenced = registration(identity);
     final long completed = registration(identity);
+    final long removable = registration(identity);
     jdbc.update("UPDATE registration SET state = 'COMPLETED' WHERE id = ?", completed);
-    loginLink(abandoned, identity);
-    loginLink(completed, identity);
-    jdbc.update(
-      "INSERT INTO registration_payment_link(code, identity_id, registration_id) VALUES (?, ?, ?)",
-      UUID.randomUUID().toString(),
-      identity,
-      abandoned
-    );
-    jdbc.update(
-      "INSERT INTO login_link(code, participant_id, registration_id, type, expired_link_redirect, success_redirect, expires_at) VALUES (?, ?, ?, 'REGISTRATION', '/', '/', now())",
-      UUID.randomUUID().toString(),
-      participant.getId(),
-      abandoned
-    );
-    jdbc.update(
-      "INSERT INTO exam_session_ticket(exam_date_id, exam_session_id, type, registration_id) VALUES (?, ?, 'ALL_PARTS', ?)",
-      date.getId(),
-      session.getId(),
-      abandoned
-    );
-    event(abandoned, "INIT", "STARTED");
-    freeRegistration(abandoned);
+    loginLink(referenced, identity);
     tx(() -> {
       em.persist(Factory.examSessionStatistics(session));
       return null;
@@ -253,30 +235,11 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     assertFalse(statisticsBefore.isEmpty());
     final var result = service.cleanupBatch(TODAY, 0);
     assertEquals(1, result.registrations());
-    assertEquals(2, result.loginLinks());
-    assertEquals(1, result.paymentLinks());
-    assertEquals(1, result.freeRegistrations());
-    assertEquals(1, result.changeEvents());
-    assertEquals(1, result.releasedTickets());
     assertEquals(1, result.retainedIdentities());
     assertEquals(0, result.identities());
     assertTrue(exists("registration", completed));
-    assertEquals(
-      1,
-      jdbc.queryForObject(
-        "SELECT count(*) FROM registration_login_link WHERE registration_id = ?",
-        Integer.class,
-        completed
-      )
-    );
-    assertEquals(
-      1,
-      jdbc.queryForObject(
-        "SELECT count(*) FROM exam_session_ticket WHERE exam_session_id = ? AND registration_id IS NULL",
-        Integer.class,
-        session.getId()
-      )
-    );
+    assertTrue(exists("registration", referenced));
+    assertFalse(exists("registration", removable));
     final var statisticsAfter = registrationRepository.findStatisticsRows(
       TODAY.minusYears(1),
       TODAY,
@@ -324,13 +287,211 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
 
   @ParameterizedTest
   @ValueSource(
-    strings = { "payment", "exam_payment_new", "registration_payment", "evaluation", "history", "transfer", "review" }
+    strings = {
+      "registration_login_link",
+      "login_link",
+      "registration_payment_link",
+      "free_registration",
+      "registration_change_event",
+      "exam_session_ticket",
+      "payment",
+      "exam_payment_new",
+      "registration_payment",
+      "registration_evaluation",
+      "quarantine_review",
+    }
   )
-  void skipsInconsistentRegistrationAndContinues(final String dependency) {
+  void preservesEveryDependentRowAndItsRegistration(final String table) {
+    final long identity = identity();
+    final long id = registration(identity);
+    addDependency(table, id, identity);
+    final var before = dependentRows(table, id);
+    assertEquals(1, before.size());
+    final long removable = registration(identity());
+    final var result = service.cleanupBatch(TODAY, 0);
+    assertEquals(1, result.inspected());
+    assertEquals(1, result.registrations());
+    assertTrue(exists("registration", id));
+    assertTrue(exists("identity", identity));
+    assertFalse(exists("registration", removable));
+    assertEquals(before, dependentRows(table, id));
+  }
+
+  @Test
+  void preservesSoftDeletedReferences() {
     final long identity = identity();
     final long id = registration(identity);
     loginLink(id, identity);
-    switch (dependency) {
+    jdbc.update("UPDATE registration_login_link SET deleted_at = now() WHERE registration_id = ?", id);
+    final var before = dependentRows("registration_login_link", id);
+    assertEquals(0, service.cleanupBatch(TODAY, 0).registrations());
+    assertEquals(before, dependentRows("registration_login_link", id));
+    assertTrue(exists("registration", id));
+    assertTrue(exists("identity", identity));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "is_transfered = true", "reviewed = now()" })
+  void preservesPreviouslyFlaggedInconsistentRegistrations(final String change) {
+    final long id = registration(identity());
+    jdbc.update("UPDATE registration SET " + change + " WHERE id = ?", id);
+    assertEquals(0, service.cleanupBatch(TODAY, 0).registrations());
+    assertTrue(exists("registration", id));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "registration", "identity" })
+  void rollsBackWholeBatchOnUnexpectedForeignKey(final String referencedTable) {
+    final long identity = identity();
+    final long first = registration(identity);
+    final long second = registration(identity);
+    final String table = referencedTable.equals("registration")
+      ? "cleanup_unknown_reference"
+      : "cleanup_unknown_identity_reference";
+    jdbc.execute("CREATE TABLE " + table + " (reference_id bigint REFERENCES " + referencedTable + "(id))");
+    jdbc.update("INSERT INTO " + table + " VALUES (?)", referencedTable.equals("registration") ? second : identity);
+    final RuntimeException exception = assertThrows(RuntimeException.class, () -> service.cleanupBatch(TODAY, 0));
+    final SQLException sqlException = assertInstanceOf(
+      SQLException.class,
+      NestedExceptionUtils.getMostSpecificCause(exception)
+    );
+    assertEquals("23503", sqlException.getSQLState());
+    assertTrue(sqlException.getMessage().contains(table));
+    assertTrue(exists("registration", first));
+    assertTrue(exists("registration", second));
+    assertTrue(exists("identity", identity));
+    assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class));
+  }
+
+  @Test
+  void referencedRowsDoNotConsumeBatchBudgetOrStarveLaterRows() {
+    for (int i = 0; i < AbandonedRegistrationCleanupService.BATCH_SIZE; i++) {
+      final long id = registration(null);
+      event(id, "INIT", "STARTED");
+    }
+    final long removable = registration(identity());
+    final var result = service.cleanupBatch(TODAY, 0);
+    assertEquals(1, result.inspected());
+    assertEquals(1, result.registrations());
+    assertFalse(exists("registration", removable));
+    assertEquals(0, service.cleanupBatch(TODAY, 0).inspected());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "state", "form", "exam_date", "reference" })
+  void rechecksCandidatesAfterConcurrentChangesWithoutLockingSelection(final String change) {
+    final long identity = identity();
+    final long id = registration(identity);
+    tx(() -> {
+      final List<Long> candidates = cleanupRepository.findCandidateIds(TODAY, 0, 100);
+      assertEquals(List.of(id), candidates);
+      // A separate transaction must finish while candidate selection's transaction is open.
+      // Explicit FOR UPDATE/FOR SHARE locks here would block the writer and fail this test.
+      concurrently(() -> {
+        switch (change) {
+          case "state" -> jdbc.update("UPDATE registration SET state = 'SUBMITTED' WHERE id = ?", id);
+          case "form" -> jdbc.update("UPDATE registration SET form = '{}'::jsonb WHERE id = ?", id);
+          case "exam_date" -> jdbc.update("UPDATE exam_date SET exam_date = ? WHERE id = ?", TODAY, date.getId());
+          case "reference" -> loginLink(id, identity);
+          default -> fail("Unknown change");
+        }
+        return null;
+      });
+      assertTrue(cleanupRepository.deleteRegistrations(TODAY, candidates).isEmpty());
+      return null;
+    });
+    assertTrue(exists("registration", id));
+    assertTrue(exists("identity", identity));
+    assertEquals(0, service.cleanupBatch(TODAY, 0).registrations());
+  }
+
+  @Test
+  void returnsIdentityOfActuallyDeletedRegistrationAfterConcurrentReassignment() {
+    final long original = identity();
+    final long replacement = identity();
+    final long id = registration(original);
+    tx(() -> {
+      final List<Long> candidates = cleanupRepository.findCandidateIds(TODAY, 0, 100);
+      concurrently(() -> jdbc.update("UPDATE registration SET identity_id = ? WHERE id = ?", replacement, id));
+      final var deleted = cleanupRepository.deleteRegistrations(TODAY, candidates);
+      assertEquals(List.of(new AbandonedRegistrationCleanupRepository.DeletedRegistration(id, replacement)), deleted);
+      assertEquals(
+        1,
+        cleanupRepository.deleteUnreferencedIdentities(
+          deleted.stream().map(AbandonedRegistrationCleanupRepository.DeletedRegistration::identityId).toList()
+        )
+      );
+      return null;
+    });
+    assertTrue(exists("identity", original));
+    assertFalse(exists("identity", replacement));
+  }
+
+  @Test
+  void preservesIdentityReferencedBetweenRegistrationAndIdentityDeletes() {
+    final long identity = identity();
+    final long id = registration(identity);
+    tx(() -> {
+      assertEquals(1, cleanupRepository.deleteRegistrations(TODAY, List.of(id)).size());
+      concurrently(() -> registration(identity));
+      assertEquals(0, cleanupRepository.deleteUnreferencedIdentities(List.of(identity)));
+      return null;
+    });
+    assertFalse(exists("registration", id));
+    assertTrue(exists("identity", identity));
+  }
+
+  @Test
+  void preventsConcurrentEducationWriteFromCreatingOrphan() throws Exception {
+    final long id = registration(null);
+    final CountDownLatch attempted = new CountDownLatch(1);
+    try (final var executor = Executors.newSingleThreadExecutor()) {
+      final var insert = tx(() -> {
+        assertEquals(1, cleanupRepository.deleteRegistrations(TODAY, List.of(id)).size());
+        final var pending = executor.submit(() -> {
+          attempted.countDown();
+          return freeRegistration(id);
+        });
+        await(attempted);
+        return pending;
+      });
+      final var exception = assertThrows(ExecutionException.class, () -> insert.get(10, TimeUnit.SECONDS));
+      final SQLException sqlException = assertInstanceOf(
+        SQLException.class,
+        NestedExceptionUtils.getMostSpecificCause(exception)
+      );
+      assertEquals("23503", sqlException.getSQLState());
+      assertTrue(sqlException.getMessage().contains("fk_free_registration_registration"));
+    }
+    assertEquals(
+      0,
+      jdbc.queryForObject("SELECT count(*) FROM free_registration WHERE registration_id = ?", Integer.class, id)
+    );
+  }
+
+  private void addDependency(final String table, final long id, final long identity) {
+    switch (table) {
+      case "registration_login_link" -> loginLink(id, identity);
+      case "login_link" -> jdbc.update(
+        "INSERT INTO login_link(code, participant_id, registration_id, type, expired_link_redirect, success_redirect, expires_at) VALUES (?, ?, ?, 'REGISTRATION', '/', '/', now())",
+        UUID.randomUUID().toString(),
+        participant.getId(),
+        id
+      );
+      case "registration_payment_link" -> jdbc.update(
+        "INSERT INTO registration_payment_link(code, identity_id, registration_id) VALUES (?, ?, ?)",
+        UUID.randomUUID().toString(),
+        identity,
+        id
+      );
+      case "free_registration" -> freeRegistration(id);
+      case "registration_change_event" -> event(id, "INIT", "STARTED");
+      case "exam_session_ticket" -> jdbc.update(
+        "INSERT INTO exam_session_ticket(exam_date_id, exam_session_id, type, registration_id) VALUES (?, ?, 'ALL_PARTS', ?)",
+        date.getId(),
+        session.getId(),
+        id
+      );
       case "payment" -> jdbc.update(
         "INSERT INTO payment(state, registration_id, amount, lang, order_number) VALUES ('PAID', ?, 100, 'fi', 'order')",
         id
@@ -343,143 +504,46 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
         "INSERT INTO registration_payment(registration_id, amount) VALUES (?, 100)",
         id
       );
-      case "evaluation" -> jdbc.update(
+      case "registration_evaluation" -> jdbc.update(
         "INSERT INTO registration_evaluation(registration_id, state) VALUES (?, 'EVALUATION_PENDING')",
         id
       );
-      case "history" -> event(id, "SUBMIT", "SUBMITTED");
-      case "transfer" -> jdbc.update("UPDATE registration SET is_transfered = true WHERE id = ?", id);
-      case "review" -> jdbc.update("UPDATE registration SET reviewed = now() WHERE id = ?", id);
-      default -> fail("Unknown dependency");
-    }
-    final long removable = registration(identity());
-    final var result = service.cleanupBatch(TODAY, 0);
-    assertEquals(1, result.skipped());
-    assertEquals(1, result.registrations());
-    assertTrue(exists("registration", id));
-    assertTrue(exists("identity", identity));
-    assertFalse(exists("registration", removable));
-    assertEquals(
-      1,
-      jdbc.queryForObject("SELECT count(*) FROM registration_login_link WHERE registration_id = ?", Integer.class, id)
-    );
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = { "free_attachment", "free_comment", "free_supplement_req" })
-  void preservesFreeApplicationsWithSupportingDataWhenTableExists(final String table) {
-    final long registration = registration(identity());
-    final long free = freeRegistration(registration);
-    jdbc.execute(
-      "CREATE TABLE " + table + " (free_registration_id bigint REFERENCES free_registration(free_registration_id))"
-    );
-    jdbc.update("INSERT INTO " + table + " VALUES (?)", free);
-    assertEquals(1, service.cleanupBatch(TODAY, 0).skipped());
-    assertTrue(exists("registration", registration));
-  }
-
-  @Test
-  void rollsBackDependentDeletesOnUnexpectedForeignKey() {
-    final long identity = identity();
-    final long registration = registration(identity);
-    loginLink(registration, identity);
-    final long free = freeRegistration(registration);
-    jdbc.execute("CREATE TABLE cleanup_unknown_reference (registration_id bigint REFERENCES registration(id))");
-    jdbc.update("INSERT INTO cleanup_unknown_reference VALUES (?)", registration);
-    final RuntimeException exception = assertThrows(RuntimeException.class, () -> service.cleanupBatch(TODAY, 0));
-    final SQLException sqlException = assertInstanceOf(
-      SQLException.class,
-      NestedExceptionUtils.getMostSpecificCause(exception)
-    );
-    assertEquals("23503", sqlException.getSQLState());
-    assertTrue(sqlException.getMessage().contains("cleanup_unknown_reference_registration_id_fkey"));
-    assertTrue(exists("registration", registration));
-    assertTrue(exists("identity", identity));
-    assertEquals(
-      1,
-      jdbc.queryForObject("SELECT count(*) FROM free_registration WHERE free_registration_id = ?", Integer.class, free)
-    );
-    assertEquals(
-      1,
-      jdbc.queryForObject(
-        "SELECT count(*) FROM registration_login_link WHERE registration_id = ?",
-        Integer.class,
-        registration
-      )
-    );
-  }
-
-  @Test
-  void batchesAdvancePastInconsistentRowsWithoutStarvingLaterRows() {
-    for (int i = 0; i < AbandonedRegistrationCleanupService.BATCH_SIZE; i++) {
-      final long id = registration(null);
-      event(id, "SUBMIT", "SUBMITTED");
-    }
-    final long removable = registration(identity());
-    final var first = service.cleanupBatch(TODAY, 0);
-    assertEquals(AbandonedRegistrationCleanupService.BATCH_SIZE, first.skipped());
-    final var second = service.cleanupBatch(TODAY, first.lastId());
-    assertEquals(1, second.registrations());
-    assertFalse(exists("registration", removable));
-    assertEquals(0, service.cleanupBatch(TODAY, second.lastId()).inspected());
-  }
-
-  @Test
-  void skipsConcurrentSubmissionAndRechecksOnNextRun() throws Exception {
-    final long id = registration(identity());
-    final CountDownLatch locked = new CountDownLatch(1);
-    final CountDownLatch release = new CountDownLatch(1);
-    try (final var executor = Executors.newSingleThreadExecutor()) {
-      final var update = executor.submit(() ->
-        tx(() -> {
-          jdbc.update("UPDATE registration SET state = 'SUBMITTED', form = '{}'::jsonb WHERE id = ?", id);
-          locked.countDown();
-          await(release);
-          return null;
-        })
-      );
-      try {
-        assertTrue(locked.await(10, TimeUnit.SECONDS));
-        assertEquals(0, service.cleanupBatch(TODAY, 0).inspected());
-      } finally {
-        release.countDown();
+      case "quarantine_review" -> {
+        quarantineId =
+          tx(() -> {
+            final Quarantine quarantine = Factory.quarantine();
+            quarantine.setDiaryNumber("cleanup-test");
+            em.persist(quarantine);
+            return quarantine.getId();
+          });
+        jdbc.update(
+          "INSERT INTO quarantine_review(quarantine_id, registration_id, quarantined, reviewer_oid) VALUES (?, ?, false, 'test')",
+          quarantineId,
+          id
+        );
       }
-      update.get(10, TimeUnit.SECONDS);
+      default -> fail("Unknown dependent table");
     }
-    assertEquals(0, service.cleanupBatch(TODAY, 0).inspected());
-    assertTrue(exists("registration", id));
   }
 
-  @Test
-  void preventsConcurrentEducationWriteFromCreatingOrphan() throws Exception {
-    final long id = registration(null);
-    final CountDownLatch attempted = new CountDownLatch(1);
-    try (final var executor = Executors.newSingleThreadExecutor()) {
-      final var insert = tx(() -> {
-        cleanupRepository.lockCandidates(TODAY, 0, 100);
-        final var pending = executor.submit(() -> {
-          attempted.countDown();
-          return freeRegistration(id);
-        });
-        await(attempted);
-        cleanupRepository.deleteRegistrations(List.of(id));
-        return pending;
-      });
-      final var exception = assertThrows(
-        java.util.concurrent.ExecutionException.class,
-        () -> insert.get(10, TimeUnit.SECONDS)
-      );
-      final SQLException sqlException = assertInstanceOf(
-        SQLException.class,
-        NestedExceptionUtils.getMostSpecificCause(exception)
-      );
-      assertEquals("23503", sqlException.getSQLState());
-      assertTrue(sqlException.getMessage().contains("fk_free_registration_registration"));
-    }
-    assertEquals(
-      0,
-      jdbc.queryForObject("SELECT count(*) FROM free_registration WHERE registration_id = ?", Integer.class, id)
+  private List<String> dependentRows(final String table, final long registration) {
+    return jdbc.queryForList(
+      "SELECT to_jsonb(t)::text FROM " + table + " t WHERE registration_id = ?",
+      String.class,
+      registration
     );
+  }
+
+  private static <T> T concurrently(final Callable<T> operation) {
+    final var executor = Executors.newSingleThreadExecutor();
+    try {
+      return executor.submit(operation).get(10, TimeUnit.SECONDS);
+    } catch (final Exception e) {
+      throw new IllegalStateException("Concurrent writer did not finish", e);
+    } finally {
+      // Do not wait for a blocked writer before the caller's transaction can roll back on failure.
+      executor.shutdownNow();
+    }
   }
 
   private long identity() {

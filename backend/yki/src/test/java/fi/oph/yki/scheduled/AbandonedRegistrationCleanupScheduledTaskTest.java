@@ -70,8 +70,8 @@ class AbandonedRegistrationCleanupScheduledTaskTest {
   @Test
   void usesHelsinkiDateAndAdvancesPastSkippedBatches() {
     final LocalDate today = LocalDate.of(2026, 12, 19);
-    when(service.cleanupBatch(today, 0)).thenReturn(new BatchResult(100, 100, 0, 0, 0, 0, 0, 0, 0, 0, 100));
-    when(service.cleanupBatch(today, 100)).thenReturn(new BatchResult(101, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0));
+    when(service.cleanupBatch(today, 0)).thenReturn(new BatchResult(100, 100, 0, 0, 0, 100));
+    when(service.cleanupBatch(today, 100)).thenReturn(new BatchResult(101, 1, 1, 1, 0, 0));
     when(service.cleanupBatch(today, 101)).thenReturn(empty(101));
 
     task(() -> 0L).action();
@@ -89,7 +89,7 @@ class AbandonedRegistrationCleanupScheduledTaskTest {
     when(service.cleanupBatch(any(), anyLong()))
       .thenAnswer(invocation -> {
         elapsed.set(AbandonedRegistrationCleanupScheduledTask.MAX_RUN_DURATION.toNanos());
-        return new BatchResult(100, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0);
+        return new BatchResult(100, 100, 100, 0, 0, 0);
       });
 
     task(elapsed::get).action();
@@ -102,7 +102,7 @@ class AbandonedRegistrationCleanupScheduledTaskTest {
     when(service.cleanupBatch(any(), anyLong()))
       .thenAnswer(invocation -> {
         final long afterId = invocation.getArgument(1);
-        return new BatchResult(afterId + 100, 100, 100, 0, 0, 0, 0, 0, 0, 0, 0);
+        return new BatchResult(afterId + 100, 100, 100, 0, 0, 0);
       });
     task(() -> 0L).action();
     verify(service, times(AbandonedRegistrationCleanupScheduledTask.MAX_BATCHES)).cleanupBatch(any(), anyLong());
@@ -132,6 +132,6 @@ class AbandonedRegistrationCleanupScheduledTaskTest {
   }
 
   private static BatchResult empty(final long lastId) {
-    return new BatchResult(lastId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    return new BatchResult(lastId, 0, 0, 0, 0, 0);
   }
 }
