@@ -91,9 +91,9 @@
           }
         },
         "individualisation": {
-          "close": "Sulje",
-          "description": "Tee yksilöinti <onrLink>oppijanumerorekisterissä</onrLink>.",
-          "title": "Oppijaa ei ole yksilöity"
+          "close": "Stäng",
+          "description": "Individualisera person i <onrLink>studentnummerregistret</onrLink>.",
+          "title": "Studerande oindividualiserad"
         },
         "search": {
           "clear": "Rensa",
@@ -102,7 +102,7 @@
             "examDate": "Testdatum",
             "language": "Språk",
             "level": "Nivå",
-            "onlyNotIndividualised": "Vain yksilöimättömät osallistujat",
+            "onlyNotIndividualised": "Visa bara oindividualiserade deltagare",
             "organizer": "Anordnare",
             "participant": "Sök deltagare"
           },

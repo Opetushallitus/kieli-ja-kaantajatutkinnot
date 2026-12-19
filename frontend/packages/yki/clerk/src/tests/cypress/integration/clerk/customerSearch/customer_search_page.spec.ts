@@ -85,11 +85,25 @@ describe('CustomerSearchPage', () => {
     );
   });
 
-  it('does not link the OID, also when the red icon is in front of it', () => {
+  it('opens the same popover from the OID only when the red icon is in front of it', () => {
     onClerkCustomersSearchPage.search('Aino Osallistuja');
 
-    cy.findByText(NOT_INDIVIDUALISED_OID).should('be.visible');
+    // Before the popover opens: it hides the rest of the page from findByRole.
+    cy.findByText('1.2.246.562.24.82364099323').should('be.visible');
+    cy.findByRole('button', { name: '1.2.246.562.24.82364099323' }).should(
+      'not.exist',
+    );
     cy.findByRole('link', { name: NOT_INDIVIDUALISED_OID }).should('not.exist');
+
+    cy.findByRole('button', { name: NOT_INDIVIDUALISED_OID }).click();
+    cy.findByRole('heading', { name: 'Oppijaa ei ole yksilöity' }).should(
+      'be.visible',
+    );
+    cy.findByRole('link', { name: 'oppijanumerorekisterissä' }).should(
+      'have.attr',
+      'href',
+      NOT_INDIVIDUALISED_ONR_URL,
+    );
   });
 
   it('the filter shows only persons with a registration who are not individualised', () => {
