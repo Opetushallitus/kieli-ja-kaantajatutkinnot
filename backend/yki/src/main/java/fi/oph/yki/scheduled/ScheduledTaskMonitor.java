@@ -53,6 +53,8 @@ public class ScheduledTaskMonitor {
     "examSessionSolkiSyncHandler",
     Duration.ofHours(3), // interval: 59min
     "syncOnrPersonDataHandler",
+    Duration.ofHours(3), // interval: 60min
+    "examSessionStatisticsHandler",
     Duration.ofHours(3) // interval: 60min
   );
 

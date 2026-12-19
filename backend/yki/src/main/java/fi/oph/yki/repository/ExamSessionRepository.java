@@ -73,6 +73,23 @@ public interface ExamSessionRepository extends BaseRepository<ExamSession> {
   )
   List<Long> findExamSessionIdsDueForParticipantSync(@Param("retryDurationDays") int retryDurationDays);
 
+  /**
+   * Exam sessions the statistics job updates: from a day before registration opens to a day after
+   * the exam. Copied from legacy {@code select-exam-sessions-for-statistics-sync}, with
+   * within_dt_range's 10:00/16:00 Helsinki cut-offs.
+   */
+  @Query(
+    nativeQuery = true,
+    value = """
+      SELECT es.id
+      FROM exam_session es
+      INNER JOIN exam_date ed ON es.exam_date_id = ed.id
+      WHERE within_dt_range(now(), ed.registration_start_date - interval '1 day', ed.exam_date + interval '1 day')
+      ORDER BY es.id
+      """
+  )
+  List<Long> findExamSessionIdsForStatistics();
+
   @Query(
     "SELECT DISTINCT es FROM ExamSession es" +
     " LEFT JOIN FETCH es.examDate" +

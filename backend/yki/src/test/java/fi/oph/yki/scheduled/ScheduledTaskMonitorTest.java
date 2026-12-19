@@ -32,6 +32,9 @@ class ScheduledTaskMonitorTest {
     verify(shedLockRepository).findAgeInSeconds("participantsSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("examSessionSolkiSyncHandler");
     verify(shedLockRepository).findAgeInSeconds("syncOnrPersonDataHandler");
+    verify(shedLockRepository).findAgeInSeconds("examSessionStatisticsHandler");
+    // Legacy still runs, so its lock row is still watched.
+    verify(taskLockRepository).findAgeInSeconds("EXAM_SESSION_STATISTICS_HANDLER");
     verify(taskLockRepository, never()).findAgeInSeconds("SYNC_ONR_PARTICIPANT_DATA_HANDLER");
   }
 
