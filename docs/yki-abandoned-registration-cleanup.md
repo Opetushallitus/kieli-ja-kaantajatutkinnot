@@ -4,8 +4,8 @@ The YKI Java backend removes registrations whose state is `STARTED`, whose `form
 `NULL`, and whose exam date plus two calendar months is on or before the run's Helsinki date.
 The date comes from the current `exam_session_id`, through `exam_session.exam_date_id`.
 Both admission and queue registrations qualify, including legacy registrations without an
-identity. Candidates exclude registrations referenced by `registration_login_link`, legacy
-`login_link` or `free_registration`. The first run also processes existing overdue registrations.
+identity. Associated login links and draft education data are deleted with the registration.
+Change events remain as historical records. The first run also processes existing overdue registrations.
 
 An exam on 31 December becomes eligible on 28 February (29 February in a leap year).
 The comparison adds months to the exam date; subtracting months from today's date is not
@@ -23,55 +23,81 @@ equivalent at month ends. Registration creation and expiry timestamps do not aff
 - Each transaction inspects at most 100 registrations, with a 30-second transaction timeout.
   At most 100 batches start per run, and no new batch starts after four minutes. ShedLock lasts at most ten minutes.
 - Selection uses ordinary reads, with no explicit `FOR UPDATE`, `FOR SHARE` or `LOCK TABLE`.
-  Registrations referenced by those three tables are filtered out before batching and do not
-  consume the deletion budget. Each run starts again at the beginning.
+  Draft references do not exclude registrations. Each run starts again at the beginning.
 
-Each batch commits independently. The registration delete rechecks eligibility and the same three
-references, then returns the identity IDs of registrations actually deleted. Identity deletion
-checks for remaining references in a separate statement in the same transaction. Normal
-PostgreSQL write and foreign-key locks still apply; deletes may wait for concurrent transactions
-subject to the transaction timeout. ShedLock coordinates scheduler instances, not application rows.
+Each batch commits independently. It deletes registration login links, legacy login links,
+and draft education data first, then deletes registrations while rechecking state, form and exam
+date. If any selected registration is no longer eligible, the entire batch rolls back, restoring
+its draft data too. The registration delete returns the identities actually released; identity
+deletion checks remaining references in a separate statement in the same transaction. Normal
+PostgreSQL write and foreign-key locks still apply, subject to the transaction timeout.
+ShedLock coordinates scheduler instances, not application rows.
 
-A concurrent write can make a candidate ineligible, in which case it is skipped. If a concurrent
-reference or a reference from another table prevents a delete, the whole batch rolls back
-and the run stops. Earlier batches remain committed; the next daily run retries remaining work.
-Repeated failures and run-limit warnings require investigation.
+A concurrent reference or an unhandled foreign key can also prevent deletion. The whole batch
+then rolls back and the run stops. Earlier batches remain committed; the next daily run retries
+remaining work. Repeated failures and run-limit warnings require investigation.
 
 ## Related records
 
-Cleanup only deletes `registration` and directly associated `identity` rows. It never deletes,
-updates or detaches rows in other tables.
+For each eligible registration, cleanup explicitly deletes:
 
-A registration is excluded from cleanup if any row references it from:
+- `registration_login_link` and legacy `login_link`, including expired and soft-deleted links.
+- `free_attachment`, `free_comment` and `free_supplement_req` rows belonging to its
+  `free_registration` records, when those tables exist.
+- Its `free_registration` records, followed by the registration itself.
 
-- `registration_login_link`
-- legacy `login_link`
-- `free_registration`
+The three education support tables have Java models but are absent from both checked repositories'
+bootstrap/migration definitions. Cleanup checks their presence and uses their modeled
+`free_registration_id` relationship. Validate the deployed definitions before rollout. Deleting
+attachment database rows does not remove externally stored files: the model contains a storage key,
+but this backend has no corresponding file-deletion integration. External file retention is separate.
 
-Checks include expired and soft-deleted references. Transfer history and quarantine/review flags
-do not independently exclude registrations. Supporting education data remains untouched because
-its parent `free_registration` reference already excludes the registration.
-
-Other references, such as payment links, payments, change events, tickets, evaluations or
-quarantine reviews, are not checked by the candidate query. Their foreign keys still prevent
-deletion: a reference to an otherwise eligible registration fails the entire batch rather than
-skipping that registration. Such a failure can recur on subsequent runs until investigated.
+This change does not add cascading deletes. Payment links, payments, tickets, evaluations and
+quarantine reviews retain their existing foreign keys. Unexpected references from these tables
+cause batch rollback, not automatic deletion. Transfer history and quarantine/review flags do
+not independently exclude an otherwise eligible registration.
 
 Only identities belonging to registrations actually deleted are considered for deletion.
 An identity is preserved while any registration, registration login link or registration
-payment link still references it. Checks include soft-deleted link records. Shared person
-and participant records are preserved.
+payment link still references it. Shared person and participant records remain untouched.
 
 The migration `2026-12-18-protect-free-registration-parent` adds a foreign key from
-`free_registration.registration_id` to `registration.id`. This closes a concurrent-write
-gap: saving draft education details cannot create an orphan during cleanup. The constraint
-is `NOT VALID`, so existing orphan records are left unchanged while new writes and parent
-deletes are checked. Review historical orphans separately before validating the constraint.
+`free_registration.registration_id` to `registration.id`, preventing concurrent draft writes
+from creating orphans. `NOT VALID` leaves pre-existing orphans unchanged.
 
-This phase does not remove email-only forms, `{}`, JSON `null`, cancelled/expired registrations,
-unrelated orphan identities, person/participant records, stored emails or email attachments.
-Opening an email login link writes an email-only form before submission, so such abandoned
-attempts deliberately remain outside this phase.
+This phase does not remove email-only forms, `{}`, JSON `null`, submitted/completed/cancelled/expired
+registrations, unrelated orphan identities, person/participant records, stored emails or email
+attachments. Opening an email login link writes an email-only form before submission, so such
+abandoned attempts remain outside this phase.
+
+## Historical events and statistics
+
+The new migration `2026-12-21-preserve-registration-history-after-cleanup` drops only the
+`registration_change_event.registration_id` foreign key, handling both Liquibase and legacy
+Ragtime constraint names. The required column, original IDs, event rows, session foreign keys
+and indexes remain unchanged. The registration ID becomes a historical identifier, not a
+requirement for the live registration to survive. No cleanup event is appended.
+
+This is a global relationship change: event inserts no longer get a database-level check for a
+live registration, and any registration deletion can leave its history behind. Java event writers
+populate IDs from registrations they are processing. The JPA event entity already uses a scalar
+`long`, so reading historical events does not load a missing registration. No Java read path was
+found that joins events to live registrations.
+
+The legacy statistics query `select-unprocessed-change-events-for-exam-session` reads event
+snapshots directly. Its reducer uses event type, session, kind and timestamp, not the live parent.
+The legacy `exam_session_statistics.last_processed_event_id` foreign key remains valid because
+events are preserved. The Java report counts `COMPLETED` registrations and reads stored peaks;
+deleting `STARTED` drafts leaves those report values unchanged.
+
+The legacy statistics initializer counts live registrations, including `STARTED`. A first-time
+baseline created after deletion cannot include deleted drafts. The normal legacy sync window
+ends one day after the exam, before this cleanup becomes eligible. Existing snapshots are retained;
+rebuilding history from live registrations alone is not supported. External reporting queries
+were not available for inspection and must not inner-join historical events to deleted registrations.
+
+Migration rollback re-adds the event foreign key as `NOT VALID`, preserving events whose parents
+were already deleted. It re-enables checks for future writes/deletes; it cannot restore deleted drafts.
 
 ## Before enabling in an environment
 
@@ -96,9 +122,8 @@ the new foreign key is installed. It does not execute the cleanup or change stor
 ## Monitoring
 
 Batch logs include deleted registrations and identities, identities retained in that batch,
-and candidates skipped when the delete rechecked eligibility/references. Registrations
-excluded by the three reference checks during selection are not included in the skipped count; use the preflight script to
-count them. An identity shared across batches may be retained in one batch and deleted later.
+and skipped candidates (zero for a committed batch: changed eligibility rolls back the batch).
+An identity shared across batches may be retained in one batch and deleted later.
 
 Failures use `[ERROR_SCHEDULED_TASK]`. Run-limit warnings indicate that work may remain.
 No forms, email addresses or link codes are logged by cleanup.
@@ -110,10 +135,12 @@ ShedLock age records execution attempts, not successful completion; inspect fail
 
 ## Verification
 
-From `backend/yki`, run `./mvnw verify` with Docker available. The PostgreSQL cleanup tests
-cover calendar boundaries, exact form/state scope, the three pre-submission reference exclusions,
-rollback for other references, deletion despite historical flags, shared identities, statistics,
-batch progression and idempotency. Concurrent-writer
-tests verify that selection does not block changes and deletion rechecks state, form, exam date
-and references, uses the identity returned by the delete, and preserves referential integrity. Scheduler tests cover the Helsinki date, enablement,
-bounded runs, retry after failure and monitoring thresholds.
+From `backend/yki`, run `./mvnw verify` with Docker available. In a Git worktree set
+`GIT_WORK_TREE` to the worktree root and use `-Dmaven.gitcommitid.nativegit=true` for the
+metadata plugin. PostgreSQL tests cover calendar
+boundaries, exact form/state scope, draft and education-child deletion, unchanged historical events,
+JPA event reads after deletion, the legacy statistics cursor/query, existing report figures, both
+migration constraint names, batch progression, shared identities and rollback. Concurrent-writer
+tests verify ordinary selection, eligibility rechecks, and restoration of draft data after a
+concurrent submission, form/date change or newly added reference. Scheduler tests cover the
+Helsinki date, V2 enablement, bounded runs, retry after failure and monitoring thresholds.

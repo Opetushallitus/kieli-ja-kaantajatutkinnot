@@ -49,9 +49,9 @@ yarn yki:test:jest -- -u  # Regenerate snapshots
 ### Abandoned registration cleanup
 
 The backend removes `STARTED` registrations with a SQL `NULL` form two calendar months
-after their exam date, excluding those referenced by `registration_login_link`, `login_link`
-or `free_registration`. Other foreign-key references cause the batch to roll back. Only registrations and
-unreferenced associated identities are deleted. See [cleanup operation and rollout](yki-abandoned-registration-cleanup.md)
+after their exam date, together with associated login links and draft education data.
+Change events are preserved for historical statistics; associated identities are deleted only
+when unreferenced. Other foreign-key references cause the batch to roll back. See [cleanup operation and rollout](yki-abandoned-registration-cleanup.md)
 for the schedule, related-record handling, enablement and read-only preflight checks.
 
 ### Email debug API
