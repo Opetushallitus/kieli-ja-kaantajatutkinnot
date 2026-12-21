@@ -974,10 +974,8 @@ $$ LANGUAGE plpgsql
             <column name="onr_last_sync_at" type="TIMESTAMP WITH TIME ZONE"/>
         </addColumn>
     </changeSet>
-    <!-- Draft education details can be written before submission. Enforce the parent reference
-         so a concurrent write cannot leave an orphan during registration cleanup. NOT VALID
-         preserves any existing orphans for separate review while enforcing all new writes. -->
-    <changeSet id="2026-12-18-protect-free-registration-parent" author="codex">
+    <!-- Draft education details can be written before submission. -->
+    <changeSet id="2026-12-18-protect-free-registration-parent" author="kimmotaskinen-knowit">
         <sql>
             ALTER TABLE free_registration
                 ADD CONSTRAINT fk_free_registration_registration
@@ -985,6 +983,23 @@ $$ LANGUAGE plpgsql
         </sql>
         <rollback>
             <dropForeignKeyConstraint baseTableName="free_registration" constraintName="fk_free_registration_registration"/>
+        </rollback>
+    </changeSet>
+    <changeSet id="2026-12-21-preserve-registration-history-after-cleanup" author="kimmotaskinen-knowit">
+        <sql>
+            -- Liquibase and the legacy Ragtime migration use different names for this relationship.
+            ALTER TABLE registration_change_event
+                DROP CONSTRAINT IF EXISTS fk_registration_change_event_registration;
+            ALTER TABLE registration_change_event
+                DROP CONSTRAINT IF EXISTS registration_change_event_registration_id_fkey;
+        </sql>
+        <rollback>
+            <sql>
+                -- Historical events may already outlive their registrations; leave those rows intact.
+                ALTER TABLE registration_change_event
+                    ADD CONSTRAINT fk_registration_change_event_registration
+                    FOREIGN KEY (registration_id) REFERENCES registration(id) NOT VALID;
+            </sql>
         </rollback>
     </changeSet>
 </databaseChangeLog>

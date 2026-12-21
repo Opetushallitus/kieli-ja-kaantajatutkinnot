@@ -35,7 +35,12 @@ public class AbandonedRegistrationCleanupService {
       return new BatchResult(afterId, 0, 0, 0, 0, 0);
     }
 
+    repository.deleteDraftData(candidates);
     final List<DeletedRegistration> deleted = repository.deleteRegistrations(today, candidates);
+    // A concurrent submission/date change must not leave a retained registration without its draft data.
+    if (deleted.size() != candidates.size()) {
+      throw new IllegalStateException("Cleanup eligibility changed; rolling back registration and draft deletions");
+    }
     final List<Long> identityIds = deleted
       .stream()
       .map(DeletedRegistration::identityId)

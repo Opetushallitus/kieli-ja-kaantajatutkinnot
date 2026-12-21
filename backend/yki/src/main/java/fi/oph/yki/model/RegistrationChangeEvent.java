@@ -29,6 +29,7 @@ public class RegistrationChangeEvent {
   @Column(name = "event", nullable = false)
   private String event;
 
+  // Historical identifier: events outlive registrations removed by retention cleanup.
   @Column(name = "registration_id", nullable = false)
   private long registrationId;
 

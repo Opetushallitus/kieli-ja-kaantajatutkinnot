@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
 
 import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
@@ -20,6 +22,7 @@ import fi.oph.yki.model.Quarantine;
 import fi.oph.yki.model.Registration;
 import fi.oph.yki.model.type.RegistrationState;
 import fi.oph.yki.repository.AbandonedRegistrationCleanupRepository;
+import fi.oph.yki.repository.RegistrationChangeEventRepository;
 import fi.oph.yki.repository.RegistrationRepository;
 import jakarta.annotation.Resource;
 import jakarta.persistence.EntityManager;
@@ -34,6 +37,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,12 +49,15 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.w3c.dom.Element;
 
 @DataJpaTest
 @ActiveProfiles("test-postgres")
@@ -70,8 +77,11 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   @Resource
   private AbandonedRegistrationCleanupService service;
 
-  @Resource
+  @MockitoSpyBean
   private AbandonedRegistrationCleanupRepository cleanupRepository;
+
+  @Resource
+  private RegistrationChangeEventRepository changeEventRepository;
 
   @Resource
   private RegistrationRepository registrationRepository;
@@ -117,6 +127,17 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
 
   @AfterEach
   void tearDown() {
+    for (final String table : List.of("free_attachment", "free_comment", "free_supplement_req")) {
+      jdbc.execute("DROP TABLE IF EXISTS " + table);
+    }
+    jdbc.execute("ALTER TABLE exam_session_statistics DROP CONSTRAINT IF EXISTS cleanup_statistics_event_fk");
+    jdbc.execute(
+      "ALTER TABLE registration_change_event DROP CONSTRAINT IF EXISTS fk_registration_change_event_registration"
+    );
+    jdbc.execute(
+      "ALTER TABLE registration_change_event DROP CONSTRAINT IF EXISTS registration_change_event_registration_id_fkey"
+    );
+    jdbc.update("DELETE FROM registration_change_event WHERE exam_session_id = ?", session.getId());
     // Test-only references verify rollback when an unexpected deployed constraint blocks deletion.
     for (final String table : List.of("cleanup_unknown_reference", "cleanup_unknown_identity_reference")) {
       jdbc.execute("DROP TABLE IF EXISTS " + table);
@@ -216,6 +237,7 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   void preservesReferencedRegistrationsAndCompletedStatistics() {
     final long identity = identity();
     final long referenced = registration(identity);
+    jdbc.update("UPDATE registration SET state = 'SUBMITTED' WHERE id = ?", referenced);
     final long completed = registration(identity);
     final long removable = registration(identity);
     jdbc.update("UPDATE registration SET state = 'COMPLETED' WHERE id = ?", completed);
@@ -250,6 +272,9 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     );
     assertEquals(statisticsBefore.getFirst().getRegisteredCount(), statisticsAfter.getFirst().getRegisteredCount());
     assertEquals(statisticsBefore.getFirst().getPeakParticipants(), statisticsAfter.getFirst().getPeakParticipants());
+    assertEquals(statisticsBefore.getFirst().getPeakQueue(), statisticsAfter.getFirst().getPeakQueue());
+    assertEquals(statisticsBefore.getFirst().getFilledAt(), statisticsAfter.getFirst().getFilledAt());
+    assertEquals(statisticsBefore.getFirst().getQueuePeakAt(), statisticsAfter.getFirst().getQueuePeakAt());
   }
 
   @ParameterizedTest
@@ -287,7 +312,7 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "registration_login_link", "login_link", "free_registration" })
-  void skipsRegistrationsWithPreSubmissionReferences(final String table) {
+  void deletesRegistrationsAndTheirPreSubmissionReferences(final String table) {
     final long identity = identity();
     final long id = registration(identity);
     addDependency(table, id, identity);
@@ -295,19 +320,18 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     assertEquals(1, before.size());
     final long removable = registration(identity());
     final var result = service.cleanupBatch(TODAY, 0);
-    assertEquals(1, result.inspected());
-    assertEquals(1, result.registrations());
-    assertTrue(exists("registration", id));
-    assertTrue(exists("identity", identity));
+    assertEquals(2, result.inspected());
+    assertEquals(2, result.registrations());
+    assertFalse(exists("registration", id));
+    assertFalse(exists("identity", identity));
     assertFalse(exists("registration", removable));
-    assertEquals(before, dependentRows(table, id));
+    assertTrue(dependentRows(table, id).isEmpty());
   }
 
   @ParameterizedTest
   @ValueSource(
     strings = {
       "registration_payment_link",
-      "registration_change_event",
       "exam_session_ticket",
       "payment",
       "exam_payment_new",
@@ -323,6 +347,10 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     final long referenced = registration(identity);
     addDependency(table, referenced, identity);
     final var before = dependentRows(table, referenced);
+    loginLink(removable, removableIdentity);
+    freeRegistration(removable);
+    final var linksBefore = dependentRows("registration_login_link", removable);
+    final var educationBefore = dependentRows("free_registration", removable);
     assertEquals(List.of(removable, referenced), tx(() -> cleanupRepository.findCandidateIds(TODAY, 0, 100)));
 
     final RuntimeException exception = assertThrows(RuntimeException.class, () -> service.cleanupBatch(TODAY, 0));
@@ -336,19 +364,20 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     assertTrue(exists("identity", removableIdentity));
     assertTrue(exists("identity", identity));
     assertEquals(before, dependentRows(table, referenced));
+    assertEquals(linksBefore, dependentRows("registration_login_link", removable));
+    assertEquals(educationBefore, dependentRows("free_registration", removable));
   }
 
   @Test
-  void preservesSoftDeletedReferences() {
+  void deletesSoftDeletedDraftLinks() {
     final long identity = identity();
     final long id = registration(identity);
     loginLink(id, identity);
     jdbc.update("UPDATE registration_login_link SET deleted_at = now() WHERE registration_id = ?", id);
-    final var before = dependentRows("registration_login_link", id);
-    assertEquals(0, service.cleanupBatch(TODAY, 0).registrations());
-    assertEquals(before, dependentRows("registration_login_link", id));
-    assertTrue(exists("registration", id));
-    assertTrue(exists("identity", identity));
+    assertEquals(1, service.cleanupBatch(TODAY, 0).registrations());
+    assertTrue(dependentRows("registration_login_link", id).isEmpty());
+    assertFalse(exists("registration", id));
+    assertFalse(exists("identity", identity));
   }
 
   @ParameterizedTest
@@ -409,21 +438,23 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
   }
 
   @Test
-  void referencedRowsDoNotConsumeBatchBudgetOrStarveLaterRows() {
+  void progressesThroughBatchesIncludingDraftReferences() {
     for (int i = 0; i < AbandonedRegistrationCleanupService.BATCH_SIZE; i++) {
       final long id = registration(null);
       freeRegistration(id);
     }
     final long removable = registration(identity());
     final var result = service.cleanupBatch(TODAY, 0);
-    assertEquals(1, result.inspected());
-    assertEquals(1, result.registrations());
+    assertEquals(AbandonedRegistrationCleanupService.BATCH_SIZE, result.inspected());
+    assertEquals(AbandonedRegistrationCleanupService.BATCH_SIZE, result.registrations());
+    assertTrue(exists("registration", removable));
+    assertEquals(1, service.cleanupBatch(TODAY, result.lastId()).registrations());
     assertFalse(exists("registration", removable));
     assertEquals(0, service.cleanupBatch(TODAY, 0).inspected());
   }
 
   @ParameterizedTest
-  @ValueSource(strings = { "state", "form", "exam_date", "reference" })
+  @ValueSource(strings = { "state", "form", "exam_date" })
   void rechecksCandidatesAfterConcurrentChangesWithoutLockingSelection(final String change) {
     final long identity = identity();
     final long id = registration(identity);
@@ -437,7 +468,6 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
           case "state" -> jdbc.update("UPDATE registration SET state = 'SUBMITTED' WHERE id = ?", id);
           case "form" -> jdbc.update("UPDATE registration SET form = '{}'::jsonb WHERE id = ?", id);
           case "exam_date" -> jdbc.update("UPDATE exam_date SET exam_date = ? WHERE id = ?", TODAY, date.getId());
-          case "reference" -> loginLink(id, identity);
           default -> fail("Unknown change");
         }
         return null;
@@ -511,6 +541,180 @@ class AbandonedRegistrationCleanupServiceIntegrationTest {
     assertEquals(
       0,
       jdbc.queryForObject("SELECT count(*) FROM free_registration WHERE registration_id = ?", Integer.class, id)
+    );
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "state", "form", "exam_date", "new_link" })
+  void rollsBackDraftDeletesWhenRegistrationChangesConcurrently(final String change) {
+    final long identity = identity();
+    final long id = registration(identity);
+    loginLink(id, identity);
+    freeRegistration(id);
+    final var linksBefore = dependentRows("registration_login_link", id);
+    final var educationBefore = dependentRows("free_registration", id);
+    doAnswer(invocation -> {
+        invocation.callRealMethod();
+        concurrently(() -> {
+          switch (change) {
+            case "state" -> jdbc.update("UPDATE registration SET state = 'SUBMITTED' WHERE id = ?", id);
+            case "form" -> jdbc.update("UPDATE registration SET form = '{}'::jsonb WHERE id = ?", id);
+            case "exam_date" -> jdbc.update("UPDATE exam_date SET exam_date = ? WHERE id = ?", TODAY, date.getId());
+            case "new_link" -> loginLink(id, identity);
+            default -> fail("Unknown concurrent change");
+          }
+          return null;
+        });
+        return null;
+      })
+      .when(cleanupRepository)
+      .deleteDraftData(anyList());
+    final RuntimeException exception = assertThrows(RuntimeException.class, () -> service.cleanupBatch(TODAY, 0));
+    if (change.equals("new_link")) {
+      final SQLException sqlException = assertInstanceOf(
+        SQLException.class,
+        NestedExceptionUtils.getMostSpecificCause(exception)
+      );
+      assertEquals("23503", sqlException.getSQLState());
+      assertEquals(2, dependentRows("registration_login_link", id).size());
+    } else {
+      assertInstanceOf(IllegalStateException.class, exception);
+      assertTrue(exception.getMessage().contains("Cleanup eligibility changed"));
+    }
+    assertTrue(exists("registration", id));
+    assertTrue(exists("identity", identity));
+    assertTrue(dependentRows("registration_login_link", id).containsAll(linksBefore));
+    assertEquals(educationBefore, dependentRows("free_registration", id));
+  }
+
+  @Test
+  void removesEducationChildrenOnlyForEligibleRegistrations() {
+    // These optional tables are absent from the bootstrap schema. Exercise their modeled relationship.
+    for (final String table : List.of("free_attachment", "free_comment", "free_supplement_req")) {
+      jdbc.execute(
+        "CREATE TABLE " +
+        table +
+        " (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, " +
+        "free_registration_id bigint REFERENCES free_registration(free_registration_id), content text)"
+      );
+    }
+    final long id = registration(identity());
+    final long retained = registration(identity());
+    jdbc.update("UPDATE registration SET state = 'SUBMITTED' WHERE id = ?", retained);
+    final long free = freeRegistration(id);
+    final long retainedFree = freeRegistration(retained);
+    for (final String table : List.of("free_attachment", "free_comment", "free_supplement_req")) {
+      jdbc.update(
+        "INSERT INTO " + table + " (free_registration_id, content) VALUES (?, 'draft'), (?, 'retained')",
+        free,
+        retainedFree
+      );
+    }
+    assertEquals(1, service.cleanupBatch(TODAY, 0).registrations());
+    for (final String table : List.of("free_attachment", "free_comment", "free_supplement_req")) {
+      assertEquals(List.of("retained"), jdbc.queryForList("SELECT content FROM " + table, String.class));
+    }
+    assertFalse(exists("registration", id));
+    assertTrue(exists("registration", retained));
+    assertEquals(1, dependentRows("free_registration", retained).size());
+  }
+
+  @Test
+  void preservesEventsStatisticsAndLegacyStatisticsCursorAfterRegistrationDeletion() {
+    final long id = registration(identity());
+    event(id, "CREATE", "STARTED");
+    event(id, "SUBMIT", "STARTED");
+    final var eventsBefore = dependentRows("registration_change_event", id);
+    final List<Long> eventIds = jdbc.queryForList(
+      "SELECT id FROM registration_change_event WHERE registration_id = ? ORDER BY id",
+      Long.class,
+      id
+    );
+    // Match the legacy migration's cursor FK, which is not included in the bootstrap dump.
+    jdbc.execute(
+      "ALTER TABLE exam_session_statistics ADD CONSTRAINT cleanup_statistics_event_fk " +
+      "FOREIGN KEY (last_processed_event_id) REFERENCES registration_change_event(id)"
+    );
+    final long statisticsId = tx(() -> {
+      final var statistics = Factory.examSessionStatistics(session);
+      statistics.setLastProcessedEventId(eventIds.getFirst());
+      em.persist(statistics);
+      return statistics.getId();
+    });
+    final String statisticsBefore = jdbc.queryForObject(
+      "SELECT to_jsonb(s)::text FROM exam_session_statistics s WHERE id = ?",
+      String.class,
+      statisticsId
+    );
+    assertEquals(1, service.cleanupBatch(TODAY, 0).registrations());
+    assertEquals(eventsBefore, dependentRows("registration_change_event", id));
+    tx(() -> {
+      assertEquals(id, changeEventRepository.findById(eventIds.getFirst()).orElseThrow().getRegistrationId());
+      return null;
+    });
+    // The legacy statistics processor reads events directly; no live registration join is needed.
+    assertEquals(
+      List.of(eventIds.getLast()),
+      jdbc.queryForList(
+        "SELECT id FROM registration_change_event WHERE (exam_session_id = ? OR original_exam_session_id = ?) " +
+        "AND id > COALESCE(?, -1) ORDER BY id",
+        Long.class,
+        session.getId(),
+        session.getId(),
+        eventIds.getFirst()
+      )
+    );
+    assertEquals(
+      2,
+      jdbc.queryForObject("SELECT count(*) FROM registration_change_event WHERE registration_id = ?", Integer.class, id)
+    );
+    assertEquals(
+      statisticsBefore,
+      jdbc.queryForObject(
+        "SELECT to_jsonb(s)::text FROM exam_session_statistics s WHERE id = ?",
+        String.class,
+        statisticsId
+      )
+    );
+    assertFalse(exists("registration", id));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+    strings = { "fk_registration_change_event_registration", "registration_change_event_registration_id_fkey" }
+  )
+  void migrationRemovesEitherEventForeignKeyNameWithoutChangingEvents(final String constraint) throws Exception {
+    final long id = registration(identity());
+    event(id, "CREATE", "STARTED");
+    final var before = dependentRows("registration_change_event", id);
+    jdbc.execute(
+      "ALTER TABLE registration_change_event ADD CONSTRAINT " +
+      constraint +
+      " FOREIGN KEY (registration_id) REFERENCES registration(id)"
+    );
+    try (final var source = new ClassPathResource("db/changelog/db.changelog-1.0.xml").getInputStream()) {
+      final var factory = DocumentBuilderFactory.newInstance();
+      factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+      final var changes = factory.newDocumentBuilder().parse(source).getElementsByTagName("changeSet");
+      boolean found = false;
+      for (int i = 0; i < changes.getLength(); i++) {
+        final var change = (Element) changes.item(i);
+        if (change.getAttribute("id").equals("2026-12-21-preserve-registration-history-after-cleanup")) {
+          jdbc.execute(change.getElementsByTagName("sql").item(0).getTextContent());
+          found = true;
+        }
+      }
+      assertTrue(found);
+    }
+    assertEquals(1, service.cleanupBatch(TODAY, 0).registrations());
+    assertEquals(before, dependentRows("registration_change_event", id));
+    assertEquals(
+      2,
+      jdbc.queryForObject(
+        "SELECT count(*) FROM pg_constraint WHERE conrelid = 'registration_change_event'::regclass " +
+        "AND confrelid = 'exam_session'::regclass AND contype = 'f'",
+        Integer.class
+      )
     );
   }
 
