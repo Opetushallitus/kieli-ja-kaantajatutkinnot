@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import fi.oph.yki.Factory;
 import fi.oph.yki.PostgresTestcontainerConfig;
+import fi.oph.yki.api.dto.clerk.ClerkExamSessionCreateDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionLocationCreateDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionSummaryDTO;
@@ -39,6 +40,8 @@ import fi.oph.yki.repository.ExamDateRepository;
 import fi.oph.yki.repository.ExamSessionRepository;
 import fi.oph.yki.repository.OrganizerRepository;
 import fi.oph.yki.repository.RegistrationRepository;
+import fi.oph.yki.util.exception.APIException;
+import fi.oph.yki.util.exception.APIExceptionType;
 import fi.vm.sade.auditlog.ApplicationType;
 import fi.vm.sade.auditlog.Audit;
 import jakarta.annotation.Resource;
@@ -59,6 +62,8 @@ import org.hibernate.Hibernate;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
@@ -463,6 +468,192 @@ public class ClerkExamSessionServiceTest {
     assertEquals("Uusi katu 2", result.location().get(0).streetAddress());
     assertEquals("00200", result.location().get(0).zip());
     assertEquals("Espoo", result.location().get(0).postOffice());
+  }
+
+  private ClerkExamSessionCreateDTO examSessionCreateDTO(
+    final ExamSessionType type,
+    final String startTimeReadListen,
+    final String startTimeSpeakWrite
+  ) {
+    final var organizer = entityManager.persist(Factory.organizer());
+    final ExamDate examDate = Factory.examDate();
+    examDate.setExamType(type);
+    entityManager.persist(examDate);
+
+    return ClerkExamSessionCreateDTO
+      .builder()
+      .organizerOid(organizer.getOid())
+      .officeOid(organizer.getOid())
+      .examDateId(examDate.getId())
+      .language("fin")
+      .level("KESKI")
+      .type(type)
+      .maxParticipantsTotal(20)
+      .maxParticipantsReadListen(10)
+      .maxParticipantsSpeakWrite(10)
+      .startTimeReadListen(startTimeReadListen)
+      .startTimeSpeakWrite(startTimeSpeakWrite)
+      .contactName("Testi Henkilö")
+      .contactEmail("testi@example.com")
+      .contactPhoneNumber("0401234567")
+      .build();
+  }
+
+  private ExamSession persistPartialExamSession(final String startTimeReadListen, final String startTimeSpeakWrite) {
+    final ExamDate examDate = Factory.examDate();
+    examDate.setExamType(ExamSessionType.READ_SPEAK);
+    final ExamSession examSession = Factory.examSession(examDate);
+    examSession.setType(ExamSessionType.READ_SPEAK);
+    examSession.setMaxParticipantsReadListen(10);
+    examSession.setMaxParticipantsSpeakWrite(10);
+    examSession.setStartTimeReadListen(startTimeReadListen);
+    examSession.setStartTimeSpeakWrite(startTimeSpeakWrite);
+
+    entityManager.persist(examDate);
+    entityManager.persist(examSession);
+    entityManager.flush();
+    entityManager.clear();
+
+    return examSession;
+  }
+
+  private static ClerkExamSessionUpdateDTO partialExamSessionUpdateDTO(
+    final String startTimeReadListen,
+    final String startTimeSpeakWrite
+  ) {
+    return ClerkExamSessionUpdateDTO
+      .builder()
+      .maxParticipantsTotal(20)
+      .maxParticipantsReadListen(10)
+      .maxParticipantsSpeakWrite(10)
+      .startTimeReadListen(startTimeReadListen)
+      .startTimeSpeakWrite(startTimeSpeakWrite)
+      .contactName("Testi Henkilö")
+      .contactEmail("testi@example.com")
+      .contactPhoneNumber("0401234567")
+      .build();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    {
+      "READ_SPEAK, 08:00, 14:00",
+      "READ_SPEAK, 13:00, 16:00",
+      "READ_SPEAK, 15:00, 15:30",
+      "LISTEN_WRITE, 18:00, 14:00",
+      "LISTEN_WRITE, 10:15, 15:45",
+    }
+  )
+  public void testCreateExamSessionAllowsStartTimesWithinAllowedTimes(
+    final ExamSessionType type,
+    final String startTimeReadListen,
+    final String startTimeSpeakWrite
+  ) {
+    final ClerkExamSessionDTO result = clerkExamSessionService.createExamSession(
+      examSessionCreateDTO(type, startTimeReadListen, startTimeSpeakWrite)
+    );
+
+    assertEquals(type, result.type());
+    assertEquals(startTimeReadListen, result.startTimeReadListen());
+    assertEquals(startTimeSpeakWrite, result.startTimeSpeakWrite());
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    {
+      // Outside the allowed times. 14:00 and 16:01 are the times of the local reproduction.
+      "READ_SPEAK, 14:00, 16:01",
+      "READ_SPEAK, 07:59, 14:00",
+      "READ_SPEAK, 13:01, 14:00",
+      "READ_SPEAK, 14:59, 14:00",
+      "READ_SPEAK, 18:01, 14:00",
+      "LISTEN_WRITE, 08:00, 13:59",
+      "LISTEN_WRITE, 08:00, 16:01",
+      // Missing
+      "READ_SPEAK, , 14:00",
+      "READ_SPEAK, 08:00, ",
+      "READ_SPEAK, '', 14:00",
+      // Not HH:mm
+      "READ_SPEAK, 9:00, 14:00",
+      "READ_SPEAK, 09.00, 14:00",
+      "READ_SPEAK, 24:00, 14:00",
+      "READ_SPEAK, 09:00:00, 14:00",
+      "READ_SPEAK, 08:00, ' 14:00'",
+    }
+  )
+  public void testCreateExamSessionRefusesStartTimesOutsideAllowedTimes(
+    final ExamSessionType type,
+    final String startTimeReadListen,
+    final String startTimeSpeakWrite
+  ) {
+    final ClerkExamSessionCreateDTO dto = examSessionCreateDTO(type, startTimeReadListen, startTimeSpeakWrite);
+
+    final APIException ex = assertThrows(APIException.class, () -> clerkExamSessionService.createExamSession(dto));
+
+    assertEquals(APIExceptionType.EXAM_SESSION_START_TIME_NOT_ALLOWED, ex.getExceptionType());
+    assertEquals(0, examSessionRepository.count());
+  }
+
+  @Test
+  public void testCreateExamSessionDoesNotCheckStartTimesOfFullExamSession() {
+    final ClerkExamSessionDTO result = clerkExamSessionService.createExamSession(
+      examSessionCreateDTO(ExamSessionType.FULL, null, null)
+    );
+
+    assertEquals(ExamSessionType.FULL, result.type());
+    assertNull(result.startTimeReadListen());
+    assertNull(result.startTimeSpeakWrite());
+  }
+
+  @Test
+  public void testUpdateExamSessionAllowsStartTimesWithinAllowedTimes() {
+    final ExamSession examSession = persistPartialExamSession("08:00", "14:00");
+
+    final ClerkExamSessionDTO result = clerkExamSessionService.updateExamSession(
+      examSession.getId(),
+      partialExamSessionUpdateDTO("17:30", "16:00")
+    );
+
+    assertEquals("17:30", result.startTimeReadListen());
+    assertEquals("16:00", result.startTimeSpeakWrite());
+  }
+
+  @Test
+  public void testUpdateExamSessionRefusesStartTimeOutsideAllowedTimes() {
+    final ExamSession examSession = persistPartialExamSession("08:00", "14:00");
+    // The type in the request is not used: the check goes by the saved type
+    final ClerkExamSessionUpdateDTO dto = ClerkExamSessionUpdateDTO
+      .builder()
+      .type(ExamSessionType.FULL)
+      .maxParticipantsTotal(20)
+      .maxParticipantsReadListen(10)
+      .maxParticipantsSpeakWrite(10)
+      .startTimeReadListen("08:00")
+      .startTimeSpeakWrite("16:01")
+      .build();
+
+    final APIException ex = assertThrows(
+      APIException.class,
+      () -> clerkExamSessionService.updateExamSession(examSession.getId(), dto)
+    );
+
+    assertEquals(APIExceptionType.EXAM_SESSION_START_TIME_NOT_ALLOWED, ex.getExceptionType());
+    entityManager.clear();
+    assertEquals("14:00", entityManager.find(ExamSession.class, examSession.getId()).getStartTimeSpeakWrite());
+  }
+
+  @Test
+  public void testUpdateExamSessionRefusesStartTimesSavedBeforeTheCheck() {
+    // Saved before the check existed, e.g. the local reproduction of OPHKIOS-486
+    final ExamSession examSession = persistPartialExamSession("14:00", "16:01");
+
+    final APIException ex = assertThrows(
+      APIException.class,
+      () ->
+        clerkExamSessionService.updateExamSession(examSession.getId(), partialExamSessionUpdateDTO("14:00", "16:01"))
+    );
+
+    assertEquals(APIExceptionType.EXAM_SESSION_START_TIME_NOT_ALLOWED, ex.getExceptionType());
   }
 
   @Test

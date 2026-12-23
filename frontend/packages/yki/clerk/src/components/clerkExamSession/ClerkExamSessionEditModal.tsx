@@ -5,7 +5,7 @@ import {
   OphInputFormField,
   OphRadioGroupFormField,
 } from '@opetushallitus/oph-design-system';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ComboBox, CustomModal } from 'shared/components';
 import {
   APIResponseStatus,
@@ -35,6 +35,9 @@ import { getExamPartialType1, getExamPartialType2 } from 'utils/clerk';
 import { DateTimeUtils } from 'utils/dateTime';
 
 type ShortLang = 'fi' | 'sv' | 'en';
+
+const isStartTimeWithin = (time: string, from: string, to: string) =>
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(time) && time >= from && time <= to;
 
 type ClerkExamSessionEditModalProps = {
   isOpen: boolean;
@@ -72,6 +75,8 @@ export const ClerkExamSessionEditModal = ({
   const location = examSessionDetails?.location[0];
   const isSaving = activeStatus === APIResponseStatus.InProgress;
   const prevActiveStatus = useRef(activeStatus);
+  const formRef = useRef<HTMLDivElement>(null);
+  const scrollToErrorOnSubmit = useRef(false);
 
   const [selectedOfficeOid, setSelectedOfficeOid] =
     useState<ComboBoxOption | null>(null);
@@ -83,7 +88,8 @@ export const ClerkExamSessionEditModal = ({
     type: false,
     examDateId: false,
     maxParticipants: false,
-    startTime: false,
+    startTimeReadListen: false,
+    startTimeSpeakWrite: false,
     streetAddress: false,
     postalCode: false,
     city: false,
@@ -200,12 +206,17 @@ export const ClerkExamSessionEditModal = ({
   };
   const [form, setForm] = useState(defaultForm);
 
-  const filteredExamDates = examDates.filter(
-    (ed) =>
-      (!form.type || ed.examType === form.type) &&
-      (!form.language ||
-        ed.languages?.some((l) => l.languageCode === form.language)) &&
-      (!form.level || ed.languages?.some((l) => l.levelCode === form.level)),
+  const filteredExamDates = useMemo(
+    () =>
+      examDates.filter(
+        (ed) =>
+          (!form.type || ed.examType === form.type) &&
+          (!form.language ||
+            ed.languages?.some((l) => l.languageCode === form.language)) &&
+          (!form.level ||
+            ed.languages?.some((l) => l.levelCode === form.level)),
+      ),
+    [examDates, form.type, form.language, form.level],
   );
 
   const examDateOptions = filteredExamDates.map((ed) => {
@@ -270,9 +281,15 @@ export const ClerkExamSessionEditModal = ({
       maxParticipants: isFull
         ? isMaxParticipantsInvalid
         : isPartialMaxParticipantsInvalid,
-      startTime: isFull
-        ? false
-        : !form.startTimeReadListen || !form.startTimeSpeakWrite,
+      startTimeReadListen:
+        !isFull &&
+        !(
+          isStartTimeWithin(form.startTimeReadListen, '08:00', '13:00') ||
+          isStartTimeWithin(form.startTimeReadListen, '15:00', '18:00')
+        ),
+      startTimeSpeakWrite:
+        !isFull &&
+        !isStartTimeWithin(form.startTimeSpeakWrite, '14:00', '16:00'),
       streetAddress: !loc?.streetAddress,
       postalCode: !loc?.postalCode,
       city: !loc?.city,
@@ -294,7 +311,10 @@ export const ClerkExamSessionEditModal = ({
         type: prev.type && current.type,
         examDateId: prev.examDateId && current.examDateId,
         maxParticipants: prev.maxParticipants && current.maxParticipants,
-        startTime: prev.startTime && current.startTime,
+        startTimeReadListen:
+          prev.startTimeReadListen && current.startTimeReadListen,
+        startTimeSpeakWrite:
+          prev.startTimeSpeakWrite && current.startTimeSpeakWrite,
         streetAddress: prev.streetAddress && current.streetAddress,
         postalCode: prev.postalCode && current.postalCode,
         city: prev.city && current.city,
@@ -306,6 +326,22 @@ export const ClerkExamSessionEditModal = ({
       }));
     }
   }, [submitted, validate]);
+
+  useEffect(() => {
+    if (scrollToErrorOnSubmit.current) {
+      scrollToErrorOnSubmit.current = false;
+      const firstError =
+        formRef.current?.querySelector<HTMLElement>('.Mui-error');
+      const field =
+        firstError?.closest<HTMLElement>('.MuiFormControl-root') ?? firstError;
+
+      field?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+        inline: 'nearest',
+      });
+    }
+  }, [errors]);
 
   const handleCloseModal = () => {
     setSelectedOfficeOid(null);
@@ -320,6 +356,8 @@ export const ClerkExamSessionEditModal = ({
     setSubmitted(true);
 
     if (Object.values(validationErrors).some(Boolean)) {
+      scrollToErrorOnSubmit.current = true;
+
       return;
     }
 
@@ -356,7 +394,10 @@ export const ClerkExamSessionEditModal = ({
       open={isOpen}
       onCloseModal={handleCloseModal}
       aria-labelledby="modal-title"
-      sx={{ '& .custom-modal': { width: 800 } }}
+      sx={{
+        '& .custom-modal': { width: 800 },
+        '& input[type="time"]': { height: '24px' },
+      }}
       modalTitle={
         <Box
           display="flex"
@@ -374,7 +415,7 @@ export const ClerkExamSessionEditModal = ({
         </Box>
       }
     >
-      <div className="rows gapped">
+      <div className="rows gapped" ref={formRef}>
         {mode === 'edit-partial' ? (
           <Text>
             {translateCommon('languages.' + form.language)}
@@ -420,7 +461,7 @@ export const ClerkExamSessionEditModal = ({
               options={languageOptions}
               disabled={isSaving}
               error={submitted && errors.language}
-              helperText={
+              errorMessage={
                 submitted && errors.language ? t('errors.required') : undefined
               }
             />
@@ -433,7 +474,7 @@ export const ClerkExamSessionEditModal = ({
               options={levelOptions}
               disabled={isSaving}
               error={submitted && errors.level}
-              helperText={
+              errorMessage={
                 submitted && errors.level ? t('errors.required') : undefined
               }
             />
@@ -446,7 +487,7 @@ export const ClerkExamSessionEditModal = ({
               options={typeOptions}
               disabled={isSaving}
               error={submitted && errors.type}
-              helperText={
+              errorMessage={
                 submitted && errors.type ? t('errors.required') : undefined
               }
             />
@@ -463,7 +504,7 @@ export const ClerkExamSessionEditModal = ({
                 options={examDateOptions}
                 disabled={isSaving}
                 error={submitted && errors.examDateId}
-                helperText={
+                errorMessage={
                   submitted && errors.examDateId
                     ? t('errors.required')
                     : undefined
@@ -474,7 +515,7 @@ export const ClerkExamSessionEditModal = ({
                 <Label>{t('fields.examDate')}</Label>
                 <Text>{t('fields.noExamDates')}</Text>
                 {submitted && errors.examDateId && (
-                  <FormHelperText>{t('errors.required')}</FormHelperText>
+                  <FormHelperText error>{t('errors.required')}</FormHelperText>
                 )}
               </div>
             )}
@@ -492,7 +533,7 @@ export const ClerkExamSessionEditModal = ({
               type="number"
               disabled={isSaving}
               error={submitted && errors.maxParticipants}
-              helperText={
+              errorMessage={
                 submitted && errors.maxParticipants
                   ? t('errors.required')
                   : undefined
@@ -504,7 +545,7 @@ export const ClerkExamSessionEditModal = ({
             <Text className="bold">
               {getExamPartialType1(form.type as ExamSessionType)}
             </Text>
-            <div className="columns gapped">
+            <div className="grid-2-columns gapped align-items-start">
               <OphInputFormField
                 label={t('fields.maxParticipants')}
                 value={form.maxParticipantsReadListen}
@@ -514,7 +555,7 @@ export const ClerkExamSessionEditModal = ({
                 type="number"
                 disabled={isSaving}
                 error={submitted && errors.maxParticipants}
-                helperText={
+                errorMessage={
                   submitted && errors.maxParticipants
                     ? t('errors.required')
                     : undefined
@@ -528,10 +569,14 @@ export const ClerkExamSessionEditModal = ({
                 }
                 type="time"
                 disabled={isSaving}
-                error={submitted && errors.startTime}
-                helperText={
-                  submitted && errors.startTime
-                    ? t('errors.required')
+                error={submitted && errors.startTimeReadListen}
+                errorMessage={
+                  submitted && errors.startTimeReadListen
+                    ? t(
+                        form.startTimeReadListen
+                          ? 'errors.startTimeReadListenNotAllowed'
+                          : 'errors.required',
+                      )
                     : undefined
                 }
               />
@@ -539,7 +584,7 @@ export const ClerkExamSessionEditModal = ({
             <Text className="bold">
               {getExamPartialType2(form.type as ExamSessionType)}
             </Text>
-            <div className="columns gapped">
+            <div className="grid-2-columns gapped align-items-start">
               <OphInputFormField
                 label={t('fields.maxParticipants')}
                 value={form.maxParticipantsSpeakWrite}
@@ -549,7 +594,7 @@ export const ClerkExamSessionEditModal = ({
                 type="number"
                 disabled={isSaving}
                 error={submitted && errors.maxParticipants}
-                helperText={
+                errorMessage={
                   submitted && errors.maxParticipants
                     ? t('errors.required')
                     : undefined
@@ -563,10 +608,14 @@ export const ClerkExamSessionEditModal = ({
                 }
                 type="time"
                 disabled={isSaving}
-                error={submitted && errors.startTime}
-                helperText={
-                  submitted && errors.startTime
-                    ? t('errors.required')
+                error={submitted && errors.startTimeSpeakWrite}
+                errorMessage={
+                  submitted && errors.startTimeSpeakWrite
+                    ? t(
+                        form.startTimeSpeakWrite
+                          ? 'errors.startTimeSpeakWriteNotAllowed'
+                          : 'errors.required',
+                      )
                     : undefined
                 }
               />
@@ -582,7 +631,7 @@ export const ClerkExamSessionEditModal = ({
           }
           disabled={isSaving}
           error={submitted && errors.streetAddress}
-          helperText={
+          errorMessage={
             submitted && errors.streetAddress ? t('errors.required') : undefined
           }
         />
@@ -595,7 +644,7 @@ export const ClerkExamSessionEditModal = ({
             }
             disabled={isSaving}
             error={submitted && errors.postalCode}
-            helperText={
+            errorMessage={
               submitted && errors.postalCode ? t('errors.required') : undefined
             }
           />
@@ -605,7 +654,7 @@ export const ClerkExamSessionEditModal = ({
             onChange={(e) => updateLocationField('fi', 'city', e.target.value)}
             disabled={isSaving}
             error={submitted && errors.city}
-            helperText={
+            errorMessage={
               submitted && errors.city ? t('errors.required') : undefined
             }
           />
@@ -618,7 +667,7 @@ export const ClerkExamSessionEditModal = ({
           }
           disabled={isSaving}
           error={submitted && errors.otherLocationInfo}
-          helperText={
+          errorMessage={
             submitted && errors.otherLocationInfo
               ? t('errors.required')
               : undefined
@@ -632,7 +681,7 @@ export const ClerkExamSessionEditModal = ({
           onChange={(e) => updateField('contactName', e.target.value)}
           disabled={isSaving}
           error={submitted && errors.contactName}
-          helperText={
+          errorMessage={
             submitted && errors.contactName ? t('errors.required') : undefined
           }
         />
@@ -642,7 +691,7 @@ export const ClerkExamSessionEditModal = ({
           onChange={(e) => updateField('contactEmail', e.target.value)}
           disabled={isSaving}
           error={submitted && errors.contactEmail}
-          helperText={
+          errorMessage={
             submitted && errors.contactEmail ? t('errors.required') : undefined
           }
         />
@@ -652,7 +701,7 @@ export const ClerkExamSessionEditModal = ({
           onChange={(e) => updateField('contactPhoneNumber', e.target.value)}
           disabled={isSaving}
           error={submitted && errors.contactPhoneNumber}
-          helperText={
+          errorMessage={
             submitted && errors.contactPhoneNumber
               ? t('errors.required')
               : undefined

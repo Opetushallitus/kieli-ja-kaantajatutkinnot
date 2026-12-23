@@ -26,9 +26,15 @@ import fi.oph.yki.repository.OrganizerRepository;
 import fi.oph.yki.repository.RegistrationRepository;
 import fi.oph.yki.repository.RegistrationWithQueuePositionProjection;
 import fi.oph.yki.util.RegistrationUtil;
+import fi.oph.yki.util.exception.APIException;
+import fi.oph.yki.util.exception.APIExceptionType;
 import fi.oph.yki.view.ExamSessionXlsxDataRowUtil;
 import fi.oph.yki.view.ExamSessionXlsxView;
 import fi.oph.yki.view.PaymentReportXlsxView;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +60,19 @@ public class ClerkExamSessionService {
   private final ClerkPaymentReportService clerkPaymentReportService;
   private static final Logger LOG = LoggerFactory.getLogger(ClerkExamSessionService.class);
 
+  // The clerk UI sends the value of <input type="time">, which is always HH:mm
+  private static final DateTimeFormatter START_TIME_FORMAT = DateTimeFormatter
+    .ofPattern("HH:mm")
+    .withResolverStyle(ResolverStyle.STRICT);
+
+  // Allowed start times of the partial exams, both ends included.
+  private static final LocalTime READ_LISTEN_MORNING_FROM = LocalTime.of(8, 0);
+  private static final LocalTime READ_LISTEN_MORNING_TO = LocalTime.of(13, 0);
+  private static final LocalTime READ_LISTEN_EVENING_FROM = LocalTime.of(15, 0);
+  private static final LocalTime READ_LISTEN_EVENING_TO = LocalTime.of(18, 0);
+  private static final LocalTime SPEAK_WRITE_FROM = LocalTime.of(14, 0);
+  private static final LocalTime SPEAK_WRITE_TO = LocalTime.of(16, 0);
+
   private void assertOrganizerAccess(final String oid, final Long examSessionId) {
     final Organizer organizer = organizerRepository.findByOidAndDeletedAtIsNull(oid).orElseThrow();
     final ExamSession examSession = examSessionRepository.getReferenceById(examSessionId);
@@ -63,6 +82,42 @@ public class ClerkExamSessionService {
         String.format("Exam session (%s) not related to organizer (%s)", examSessionId, oid)
       );
     }
+  }
+
+  private static void assertStartTimesAllowed(
+    final ExamSessionType type,
+    final String startTimeReadListen,
+    final String startTimeSpeakWrite
+  ) {
+    if (type != ExamSessionType.READ_SPEAK && type != ExamSessionType.LISTEN_WRITE) {
+      return;
+    }
+
+    final LocalTime readListen = parseStartTime(startTimeReadListen);
+    final LocalTime speakWrite = parseStartTime(startTimeSpeakWrite);
+    final boolean isReadListenAllowed =
+      isWithin(readListen, READ_LISTEN_MORNING_FROM, READ_LISTEN_MORNING_TO) ||
+      isWithin(readListen, READ_LISTEN_EVENING_FROM, READ_LISTEN_EVENING_TO);
+    final boolean isSpeakWriteAllowed = isWithin(speakWrite, SPEAK_WRITE_FROM, SPEAK_WRITE_TO);
+
+    if (!isReadListenAllowed || !isSpeakWriteAllowed) {
+      throw new APIException(APIExceptionType.EXAM_SESSION_START_TIME_NOT_ALLOWED);
+    }
+  }
+
+  private static LocalTime parseStartTime(final String startTime) {
+    if (startTime == null) {
+      throw new APIException(APIExceptionType.EXAM_SESSION_START_TIME_NOT_ALLOWED);
+    }
+    try {
+      return LocalTime.parse(startTime, START_TIME_FORMAT);
+    } catch (final DateTimeParseException e) {
+      throw new APIException(APIExceptionType.EXAM_SESSION_START_TIME_NOT_ALLOWED);
+    }
+  }
+
+  private static boolean isWithin(final LocalTime time, final LocalTime from, final LocalTime to) {
+    return !time.isBefore(from) && !time.isAfter(to);
   }
 
   @Transactional(readOnly = true)
@@ -324,6 +379,7 @@ public class ClerkExamSessionService {
   @Transactional
   public ClerkExamSessionDTO updateExamSession(final long examSessionId, final ClerkExamSessionUpdateDTO dto) {
     final ExamSession examSession = examSessionRepository.getReferenceById(examSessionId);
+    assertStartTimesAllowed(examSession.getType(), dto.startTimeReadListen(), dto.startTimeSpeakWrite());
     final ClerkExamSessionDTO beforeDTO = toDTO(examSession);
 
     if (dto.language() != null) {
@@ -377,6 +433,8 @@ public class ClerkExamSessionService {
 
   @Transactional
   public ClerkExamSessionDTO createExamSession(final ClerkExamSessionCreateDTO dto) {
+    assertStartTimesAllowed(dto.type(), dto.startTimeReadListen(), dto.startTimeSpeakWrite());
+
     final ExamDate examDate = examDateRepository.getReferenceById(dto.examDateId());
     final Organizer organizer = organizerRepository
       .findByOidAndDeletedAtIsNull(dto.organizerOid())

@@ -78,6 +78,7 @@ export const ClerkRegisterOrganizerDetails = ({
     fetchExamSessions();
   }, [fetchExamSessions]);
 
+  // The saga shows a failed create
   useEffect(() => {
     if (createStatus === APIResponseStatus.Success) {
       showToast({
@@ -85,11 +86,6 @@ export const ClerkRegisterOrganizerDetails = ({
         description: t('listing.modals.modifyAgreement.toasts.updateSuccess'),
       });
       fetchExamSessions();
-    } else if (createStatus === APIResponseStatus.Error) {
-      showToast({
-        severity: Severity.Error,
-        description: t('listing.modals.modifyAgreement.toasts.updateError'),
-      });
     }
   }, [createStatus, showToast, t, fetchExamSessions]);
 

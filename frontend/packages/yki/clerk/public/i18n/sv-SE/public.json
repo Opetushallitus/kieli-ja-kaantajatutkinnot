@@ -77,10 +77,10 @@
               },
               "registrationState": {
                 "CANCELLED": "Annullerad",
-                "QUEUE_CANCELLED": "Köplats annullerad",
                 "COMPLETED": "Betald",
                 "EXPIRED": "Förfallen",
                 "PAID_AND_CANCELLED": "Betald och annullerad",
+                "QUEUE_CANCELLED": "Köplats annullerad",
                 "SUBMITTED": "Inte betald"
               }
             }
@@ -210,18 +210,16 @@
         }
       },
       "clerkExamSessionRegistrations": {
-        "queueEnds": "Köanmälan avslutas",
-        "queueEnded": "Köanmälan avslutad",
         "buttons": {
           "downloadExcel": "Ladda ner Excel",
           "downloadPaymentReport": "Ladda ner betalningsrapport",
-          "onlyPaid": "Visa endast betalda",
           "edit": "Redigera",
+          "onlyPaid": "Visa endast betalda",
           "participants": "Anmälda: {{count}} / {{max}}",
           "participantsListen": "Talförståelse: {{count}} / {{max}}",
+          "participantsListenWrite": "Talförståelse och skriftlig framställning: {{count}}",
           "participantsRead": "Textförståelse: {{count}} / {{max}}",
           "participantsReadSpeak": "Textförståelse och muntlig framställning: {{count}}",
-          "participantsListenWrite": "Talförståelse och skriftlig framställning: {{count}}",
           "participantsSpeak": "Muntlig framställning: {{count}} / {{max}}",
           "participantsWrite": "Skriftlig framställning: {{count}} / {{max}}"
         },
@@ -241,7 +239,9 @@
             "createButton": "Skapa examenstillfälle",
             "createTitle": "Skapa examenstillfälle",
             "errors": {
-              "required": "Uppgiften är obligatorisk"
+              "required": "Uppgiften är obligatorisk",
+              "startTimeReadListenNotAllowed": "Delprovet i text- eller hörförståelse måste börja kl. 8.00–13.00 eller 15.00–18.00.",
+              "startTimeSpeakWriteNotAllowed": "Delprovet i skriftlig eller muntlig framställning måste börja kl. 14.00–16.00."
             },
             "extraInformationHeading": "Mer information",
             "fields": {
@@ -272,7 +272,6 @@
             "saveButton": "Spara ändringarna",
             "title": "Redigera examenstillfället",
             "toasts": {
-              "saveFailed": "Det gick inte att spara ändringarna",
               "saveSuccess": "Ändringarna sparades"
             }
           },
@@ -282,11 +281,13 @@
             "title": "Bekräfta flyttning"
           }
         },
+        "queueEnded": "Köanmälan avslutad",
+        "queueEnds": "Köanmälan avslutas",
         "tabs": {
           "admissions": "Anmälda ({{ num }})",
-          "queued": "I kö ({{ num }})",
+          "cancelledOrExpired": "Annullerad eller förfallen ({{ num }})",
           "paidAndCancelled": "Betald och annullerad ({{ num }})",
-          "cancelledOrExpired": "Annullerad eller förfallen ({{ num }})"
+          "queued": "I kö ({{ num }})"
         }
       },
       "clerkFreeRegistration": {
@@ -419,23 +420,6 @@
         "tabs": {
           "pending": "Väntande kontroller",
           "previous": "Tidigare kontroller"
-        }
-      },
-      "clerkStatistics": {
-        "clearFilters": "Tyhjennä hakuehdot",
-        "description": "Valitse alta päivämäärät, joiden ajalta haluat tarkastella tilastoja. Voit rajata tilastoja myös muilla valinnoilla.",
-        "download": "Muodosta raportti (.xlsx)",
-        "fields": {
-          "dateRange": "Aikaväli",
-          "language": "Kieli",
-          "level": "Taso",
-          "municipality": "Paikkakunta",
-          "organizer": "Järjestäjä"
-        },
-        "placeholder": "Valitse...",
-        "toasts": {
-          "downloadError": "Raportin luominen epäonnistui",
-          "emptyResult": "Ei hakutuloksia"
         }
       },
       "clerkPaymentReport": {
@@ -625,9 +609,9 @@
           },
           "subtests": {
             "ALL_PARTS": "Alla delprov",
+            "LISTEN": "Talförståelse",
             "READ": "Textförståelse",
             "SPEAK": "Muntlig framställning",
-            "LISTEN": "Talförståelse",
             "WRITE": "Skriftlig framställning"
           }
         },
@@ -690,6 +674,23 @@
             }
           }
         }
+      },
+      "clerkStatistics": {
+        "clearFilters": "Tyhjennä hakuehdot",
+        "description": "Valitse alta päivämäärät, joiden ajalta haluat tarkastella tilastoja. Voit rajata tilastoja myös muilla valinnoilla.",
+        "download": "Muodosta raportti (.xlsx)",
+        "fields": {
+          "dateRange": "Aikaväli",
+          "language": "Kieli",
+          "level": "Taso",
+          "municipality": "Paikkakunta",
+          "organizer": "Järjestäjä"
+        },
+        "placeholder": "Valitse...",
+        "toasts": {
+          "downloadError": "Raportin luominen epäonnistui",
+          "emptyResult": "Ei hakutuloksia"
+        }
       }
     },
     "pages": {
@@ -711,14 +712,14 @@
       "clerkPaymentReportPage": {
         "heading": "Rapporter och statistik"
       },
-      "clerkStatisticsPage": {
-        "heading": "Tilastot"
-      },
       "clerkQuarantinePage": {
         "heading": "Deltagandeförbud"
       },
       "clerkRegisterPage": {
         "heading": "Register över anordnare av språkexamina"
+      },
+      "clerkStatisticsPage": {
+        "heading": "Tilastot"
       },
       "notFoundPage": {
         "description": "Kontrollera webbadressen eller gå tillbaka till startsidan.",

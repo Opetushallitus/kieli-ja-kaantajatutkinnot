@@ -37,27 +37,25 @@
         "dateFormat": "l",
         "dateTimeFormat": "l [kl.] HH:mm"
       },
-      "examSessionTimes": {
-        "fullSessionTime": "Hela examen kl. {{time}}",
-        "partialSessionTime": "{{partialExam1}} klo {{time1}}, {{partialExam2}} klo {{time2}}"
-      },
       "email": "E-postadress",
       "error": "Ett oväntat fel uppstod.",
       "errors": {
-        "notFound": "Inga uppgifter hittades",
+        "addingEvaluationFailed": "Det gick inte att lägga till kontrollbedömningen",
         "addingExamDateFailed": "Det gick inte att lägga till testdatumet",
+        "addingQuarantineFailed": "Det gick inte att lägga till deltagandeförbudet",
         "api": {
           "examDateCreateDuplicateDate": "Det finns redan ett testdatum för det valda datumet",
           "examDateExamBeforeRegistrationEnd": "Testdatumet måste infalla efter anmälningstidens slutdatum",
           "examDateHasEvaluations": "Testdatumet kan inte tas bort eftersom det är kopplat till kontrollbedömningar",
           "examDateHasSessions": "Testdatumet kan inte tas bort eftersom det är kopplat till examenstillfällen",
           "examDateRegistrationEndBeforeStart": "Anmälningstidens slutdatum måste infalla efter startdatumet",
+          "examSessionStartTimeNotAllowed": "Delprovets starttid är inte tillåten.",
           "generic": "Ett oväntat fel uppstod. Försök igen om en stund.",
+          "quarantineAlreadyDeleted": "Deltagandeförbudet har redan tagits bort.",
+          "quarantineDiaryNumberAlreadyExists": "Det angivna diarienumret finns redan",
           "quarantineInvalidSsn": "Personbeteckningen är felaktig",
           "quarantineMissingSsnAndBirthdate": "Födelsedatum eller personbeteckning ska anges",
-          "quarantineSsnBirthdateMismatch": "Personbeteckningen och födelsedatumet stämmer inte överens",
-          "quarantineDiaryNumberAlreadyExists": "Det angivna diarienumret finns redan",
-          "quarantineAlreadyDeleted": "Deltagandeförbudet har redan tagits bort."
+          "quarantineSsnBirthdateMismatch": "Personbeteckningen och födelsedatumet stämmer inte överens"
         },
         "customTextField": {
           "dateFormat": "Ange datum i formatet dd.mm.åååå",
@@ -68,9 +66,11 @@
           "telFormat": "Telefonnummret är felaktigt"
         },
         "deletingExamDateFailed": "Det gick inte att ta bort provdatumet",
+        "deletingQuarantineFailed": "Det gick inte att ta bort deltagandeförbudet",
         "loadingExamDatesFailed": "Det gick inte att ladda testdatumen",
         "loadingFailed": "Det gick inte att ladda uppgifterna.",
         "mismatchingEmails": "Innehållet i fälten för e-postadress motsvarar inte varandra",
+        "notFound": "Inga uppgifter hittades",
         "registration": {
           "alreadyRegistered": "Du kan endast anmäla dig till ett YKI-test.",
           "examSessionFull": "Examenstillfället är fullbokat.",
@@ -79,11 +79,9 @@
           "personCreationFailed": "Det gick inte att skicka anmälningsblanketten.",
           "registrationPeriodClosed": "Anmälningstiden har upphört."
         },
+        "savingExamSessionFailed": "Det gick inte att spara ändringarna",
         "updatingExamDateFailed": "Det gick inte att redigera testdatumet",
-        "addingEvaluationFailed": "Det gick inte att lägga till kontrollbedömningen",
-        "addingQuarantineFailed": "Det gick inte att lägga till deltagandeförbudet",
-        "updatingQuarantineFailed": "Det gick inte att redigera deltagandeförbudet",
-        "deletingQuarantineFailed": "Det gick inte att ta bort deltagandeförbudet"
+        "updatingQuarantineFailed": "Det gick inte att redigera deltagandeförbudet"
       },
       "examDate": "Testdag",
       "examination": "Examen",
@@ -94,11 +92,12 @@
         "writing": "Skrivning"
       },
       "examSession": "Examen",
+      "examSessionTimes": {
+        "fullSessionTime": "Hela examen kl. {{time}}",
+        "partialSessionTime": "{{partialExam1}} klo {{time1}}, {{partialExam2}} klo {{time2}}"
+      },
       "extraInfo": "Mer information",
       "freeRegistration": "Avgiftsfrihet",
-      "paymentReport": "Betalningsrapport",
-      "quarantine": "Deltagandeförbud",
-      "statistics": "Tilastot",
       "full": "Fullbokat",
       "gender": {
         "female": "Kvinna",
@@ -132,7 +131,6 @@
         }
       },
       "institution": "Testplats",
-      "otherLocationInfo": "Lokal",
       "lang": {
         "en": "Engelska",
         "fi": "Finska",
@@ -172,16 +170,17 @@
       "ophLogoAlt": "Logo: Opetushallitus/Utbildningsstyrelsen.",
       "ophLogoToFrontPageAlt": "Opetushallitus/Utbildningsstyrelsen - Till anmälningssidan för YKI-testet",
       "or": "eller",
+      "otherLocationInfo": "Lokal",
       "pageTitle": {
         "accessibilityStatement": "Tillgänglighetsutlåtande",
         "clerk": "Administratör",
         "confirmRegistration": "Bekräfta anmälan",
         "customerDetails": "Kundens uppgifter",
+        "customerExamSession": "Examenstillfälle",
         "customerSearch": "Kundsökning",
         "evaluationOrder": "Kontrollbedömning",
         "evaluationOrderStatus": "Kontrollbedömning",
         "examDetails": "Test",
-        "customerExamSession": "Examenstillfälle",
         "expiredLoginLink": "Länken gäller inte längre",
         "freeRegistrationSuccess": "Anmälan lyckades",
         "initRegistration": "Anmälning",
@@ -190,12 +189,13 @@
         "notFound": "Sidan hittades inte",
         "paymentReport": "Betalningsrapport",
         "reassessment": "Kontrollbedömning",
-        "statistics": "Tilastot",
         "registration": "Anmälning",
         "registrationPaymentStatus": "Anmälning",
+        "statistics": "Tilastot",
         "transferRegistration": "Flytta anmälan",
         "userDetails": "Mina anmälningar"
       },
+      "paymentReport": "Betalningsrapport",
       "phoneNumber": "Telefonnummer",
       "placesAvailable": "Lediga platser",
       "previous": "Tidigare",
@@ -210,10 +210,12 @@
         "readConditions": "Läs villkoren för behandling av personuppgifter på Utbildningsstyrelsens webbplats:",
         "title": "Villkor för behandlingen av personuppgifter"
       },
+      "quarantine": "Deltagandeförbud",
       "reassessment": "Kontrollbedömning",
       "registration": "Anmälan",
       "registrationPeriod": "Anmälningstid",
       "specialArrangementsLink": "https://www.oph.fi/sv/utbildning-och-examina/anmalan-till-yki-test#anchor-behover-du-specialarrangemang",
+      "statistics": "Tilastot",
       "userRegistrations": "Mina anmälningar",
       "yes": "Ja",
       "ykiHomepage": {
