@@ -1,11 +1,15 @@
 package fi.oph.yki.scheduled;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import fi.oph.yki.model.RuntimeFlag;
 import fi.oph.yki.repository.RuntimeFlagRepository;
 import fi.oph.yki.repository.ShedLockRepository;
@@ -15,8 +19,64 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.slf4j.LoggerFactory;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class ScheduledTaskMonitorTest {
+
+  @Test
+  void testDoesNotMonitorCleanupWhenItIsDisabled() {
+    final ShedLockRepository repository = mockShedLockRepository(null);
+    final ScheduledTaskMonitor monitor = new ScheduledTaskMonitor(
+      mockTaskLockRepository(1.0),
+      repository,
+      runtimeFlagRepository(null)
+    );
+    ReflectionTestUtils.setField(monitor, "abandonedRegistrationCleanupEnabled", false);
+    monitor.monitorScheduledTasks();
+    verify(repository, never()).findAgeInSeconds(AbandonedRegistrationCleanupScheduledTask.LOCK_NAME);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    value = { "1,0,false", "90000,0,false", "93601,0,true", "NULL,0,false", "NULL,27,true" },
+    nullValues = "NULL"
+  )
+  void testMonitorsEnabledCleanupWithDailyThresholdAndStartupGrace(
+    final Double age,
+    final int uptimeHours,
+    final boolean expectedAlert
+  ) {
+    final ShedLockRepository repository = mockShedLockRepository(1.0);
+    when(repository.findAgeInSeconds(AbandonedRegistrationCleanupScheduledTask.LOCK_NAME)).thenReturn(age);
+    final ScheduledTaskMonitor monitor = new ScheduledTaskMonitor(
+      mockTaskLockRepository(1.0),
+      repository,
+      runtimeFlagRepository(null)
+    );
+    ReflectionTestUtils.setField(monitor, "abandonedRegistrationCleanupEnabled", true);
+    ReflectionTestUtils.setField(
+      monitor,
+      "startedAtNanos",
+      System.nanoTime() - Duration.ofHours(uptimeHours).toNanos()
+    );
+    final Logger logger = (Logger) LoggerFactory.getLogger(ScheduledTaskMonitor.class);
+    final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      monitor.monitorScheduledTasks();
+      assertEquals(
+        expectedAlert,
+        appender.list
+          .stream()
+          .anyMatch(event -> event.getFormattedMessage().contains(AbandonedRegistrationCleanupScheduledTask.LOCK_NAME))
+      );
+    } finally {
+      logger.detachAppender(appender);
+      appender.stop();
+    }
+  }
 
   @Test
   void testRunsWithoutErrorWhenAllTasksAreFresh() {

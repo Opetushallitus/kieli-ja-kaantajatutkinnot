@@ -107,6 +107,8 @@ app:
       account: ${payment.paytrail.account:null}
       callback-base-url: ${app.base-url.public}/v2/api
   scheduling:
+    abandoned-registration-cleanup:
+      enabled: true
     registration-queue-handler:
       # Only false for tests, otherwise decided by a runtime flag
       enabled: true

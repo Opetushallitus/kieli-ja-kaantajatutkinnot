@@ -46,6 +46,14 @@ yarn yki:test:jest -- -u  # Regenerate snapshots
 
 ## Backend
 
+### Abandoned registration cleanup
+
+The backend removes `STARTED` registrations with a SQL `NULL` form two calendar months
+after their exam date, together with associated login links and draft education data.
+Change events are preserved for historical statistics; associated identities are deleted only
+when unreferenced. Other foreign-key references cause the batch to roll back. See [cleanup operation and rollout](yki-abandoned-registration-cleanup.md)
+for the schedule, related-record handling, enablement and read-only preflight checks.
+
 ### Email debug API
 
 Saved emails can be viewed in the browser for checking email templates locally. The API exists
