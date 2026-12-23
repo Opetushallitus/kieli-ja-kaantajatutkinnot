@@ -37,28 +37,25 @@
         "dateFormat": "l",
         "dateTimeFormat": "l [klo] HH.mm"
       },
-      "examSessionTimes": {
-        "fullSessionTime": "Koko tutkinto klo {{time}}",
-        "partialSessionTime": "{{partialExam1}} klo {{time1}}, {{partialExam2}} klo {{time2}}"
-      },
       "email": "Sähköpostiosoite",
       "error": "Tapahtui odottamaton virhe.",
       "errors": {
-        "notFound": "Tietoja ei löytynyt",
+        "addingEvaluationFailed": "Tarkistusarvioinnin lisääminen epäonnistui",
         "addingExamDateFailed": "Tutkintopäivän lisääminen epäonnistui",
+        "addingQuarantineFailed": "Osallistumiskiellon lisääminen epäonnistui",
         "api": {
           "examDateCreateDuplicateDate": "Tutkintopäivä on jo olemassa valitulle päivämäärälle",
           "examDateExamBeforeRegistrationEnd": "Tutkintopäivän on oltava ilmoittautumisen päättymispäivän jälkeen",
           "examDateHasEvaluations": "Tutkintopäivää ei voi poistaa, koska siihen on liitetty tarkistusarviointeja",
           "examDateHasSessions": "Tutkintopäivää ei voi poistaa, koska siihen on liitetty tutkintotilaisuuksia",
           "examDateRegistrationEndBeforeStart": "Ilmoittautumisen päättymispäivän on oltava alkamispäivän jälkeen",
-          "examSessionStartTimeNotAllowed": "Osakokeen alkamisaika ei ole sallittu. Tekstin tai puheen ymmärtämisen osakoe alkaa klo 8–13 tai 15–18, kirjoittamisen tai puhumisen osakoe klo 14–16.",
+          "examSessionStartTimeNotAllowed": "Osakokeen alkamisaika ei ole sallittu.",
           "generic": "Tapahtui odottamaton virhe. Yritä uudestaan hetken kuluttua.",
+          "quarantineAlreadyDeleted": "Osallistumiskielto on jo poistettu.",
+          "quarantineDiaryNumberAlreadyExists": "Annettu diaarinumero on jo olemassa",
           "quarantineInvalidSsn": "Henkilötunnus on virheellinen",
           "quarantineMissingSsnAndBirthdate": "Syntymäaika tai henkilötunnus on annettava",
-          "quarantineSsnBirthdateMismatch": "Henkilötunnus ja syntymäaika eivät täsmää",
-          "quarantineDiaryNumberAlreadyExists": "Annettu diaarinumero on jo olemassa",
-          "quarantineAlreadyDeleted": "Osallistumiskielto on jo poistettu."
+          "quarantineSsnBirthdateMismatch": "Henkilötunnus ja syntymäaika eivät täsmää"
         },
         "customTextField": {
           "dateFormat": "Kirjoita päivämäärä muodossa pp.kk.vvvv",
@@ -69,10 +66,11 @@
           "telFormat": "Puhelinnumero on virheellinen"
         },
         "deletingExamDateFailed": "Tutkintopäivän poistaminen epäonnistui",
+        "deletingQuarantineFailed": "Osallistumiskiellon poistaminen epäonnistui",
         "loadingExamDatesFailed": "Tutkintopäivien lataaminen epäonnistui",
         "loadingFailed": "Tietojen lataaminen epäonnistui.",
         "mismatchingEmails": "Sähköpostiosoitekenttien sisällöt eivät vastaa toisiaan",
-        "savingExamSessionFailed": "Muutosten tallentaminen epäonnistui",
+        "notFound": "Tietoja ei löytynyt",
         "registration": {
           "alreadyRegistered": "Voit ilmoittautua vain yhteen YKI-testiin.",
           "examSessionFull": "Tutkinto on täynnä",
@@ -81,11 +79,9 @@
           "personCreationFailed": "Ilmoittautumislomakkeen lähetys epäonnistui.",
           "registrationPeriodClosed": "Ilmoittautumisaika on päättynyt."
         },
+        "savingExamSessionFailed": "Muutosten tallentaminen epäonnistui",
         "updatingExamDateFailed": "Tutkintopäivän muokkaaminen epäonnistui",
-        "addingEvaluationFailed": "Tarkistusarvioinnin lisääminen epäonnistui",
-        "addingQuarantineFailed": "Osallistumiskiellon lisääminen epäonnistui",
-        "updatingQuarantineFailed": "Osallistumiskiellon muokkaaminen epäonnistui",
-        "deletingQuarantineFailed": "Osallistumiskiellon poistaminen epäonnistui"
+        "updatingQuarantineFailed": "Osallistumiskiellon muokkaaminen epäonnistui"
       },
       "examDate": "Testipäivä",
       "examination": "Tutkinto",
@@ -96,11 +92,12 @@
         "writing": "Kirjoittaminen"
       },
       "examSession": "Tutkinto",
+      "examSessionTimes": {
+        "fullSessionTime": "Koko tutkinto klo {{time}}",
+        "partialSessionTime": "{{partialExam1}} klo {{time1}}, {{partialExam2}} klo {{time2}}"
+      },
       "extraInfo": "Lisätiedot",
       "freeRegistration": "Maksuttomuus",
-      "paymentReport": "Maksuraportti",
-      "quarantine": "Osallistumiskiellot",
-      "statistics": "Tilastot",
       "full": "Täynnä",
       "gender": {
         "female": "Nainen",
@@ -134,7 +131,6 @@
         }
       },
       "institution": "Testipaikka",
-      "otherLocationInfo": "Tila",
       "lang": {
         "en": "Englanti",
         "fi": "Suomi",
@@ -174,16 +170,17 @@
       "ophLogoAlt": "Logo: Opetushallitus/Utbildningsstyrelsen.",
       "ophLogoToFrontPageAlt": "Opetushallitus/Utbildningsstyrelsen – Yleisten kielitutkintojen ilmoittautumissivulle.",
       "or": "tai",
+      "otherLocationInfo": "Tila",
       "pageTitle": {
         "accessibilityStatement": "Saavutettavuusseloste",
         "clerk": "Virkailija",
         "confirmRegistration": "Vahvista ilmoittautuminen",
         "customerDetails": "Asiakkaan tiedot",
+        "customerExamSession": "Tutkintotilaisuus",
         "customerSearch": "Asiakashaku",
         "evaluationOrder": "Tarkistusarviointi",
         "evaluationOrderStatus": "Tarkistusarviointi",
         "examDetails": "Tutkinto",
-        "customerExamSession": "Tutkintotilaisuus",
         "expiredLoginLink": "Linkki on vanhentunut",
         "freeRegistrationSuccess": "Ilmoittautuminen onnistui",
         "initRegistration": "Ilmoittautuminen",
@@ -192,12 +189,13 @@
         "notFound": "Etsimääsi sivua ei löytynyt",
         "paymentReport": "Maksuraportti",
         "reassessment": "Tarkistusarviointi",
-        "statistics": "Tilastot",
         "registration": "Ilmoittautuminen",
         "registrationPaymentStatus": "Ilmoittautuminen",
+        "statistics": "Tilastot",
         "transferRegistration": "Siirrä ilmoittautuminen",
         "userDetails": "Omat ilmoittautumiset"
       },
+      "paymentReport": "Maksuraportti",
       "phoneNumber": "Puhelinnumero",
       "placesAvailable": "Paikkoja vapaana",
       "previous": "Edellinen",
@@ -212,10 +210,12 @@
         "readConditions": "Lue henkilötietojen käsittelyn ehdot Opetushallituksen verkkosivuilta:",
         "title": "Henkilötietojen käsittelyn ehdot"
       },
+      "quarantine": "Osallistumiskiellot",
       "reassessment": "Tarkistusarviointi",
       "registration": "Ilmoittautuminen",
       "registrationPeriod": "Ilmoittautumisaika",
       "specialArrangementsLink": "https://www.oph.fi/fi/koulutus-ja-tutkinnot/kieli-ja-kaantajatutkinnot/yleiset-kielitutkinnot-yki/ilmoittautuminen-yki-testiin",
+      "statistics": "Tilastot",
       "userRegistrations": "Omat ilmoittautumiset",
       "yes": "Kyllä",
       "ykiHomepage": {

@@ -77,10 +77,10 @@
               },
               "registrationState": {
                 "CANCELLED": "Peruttu",
-                "QUEUE_CANCELLED": "Jonotus peruttu",
                 "COMPLETED": "Maksanut",
                 "EXPIRED": "Erääntynyt",
                 "PAID_AND_CANCELLED": "Maksanut ja peruttu",
+                "QUEUE_CANCELLED": "Jonotus peruttu",
                 "SUBMITTED": "Ei Maksanut"
               }
             }
@@ -210,18 +210,16 @@
         }
       },
       "clerkExamSessionRegistrations": {
-        "queueEnds": "Jonotus päättyy",
-        "queueEnded": "Jonotus päättynyt",
         "buttons": {
           "downloadExcel": "Lataa excel",
           "downloadPaymentReport": "Lataa maksuraportti",
-          "onlyPaid": "Näytä vain maksaneet",
           "edit": "Muokkaa tutkintotilaisuuden tietoja",
+          "onlyPaid": "Näytä vain maksaneet",
           "participants": "Ilmoittautuneita: {{count}} / {{max}}",
           "participantsListen": "Puheen ymmärtäminen: {{count}} / {{max}}",
+          "participantsListenWrite": "Puheen ymmärtäminen ja kirjoittaminen: {{count}}",
           "participantsRead": "Tekstin ymmärtäminen: {{count}} / {{max}}",
           "participantsReadSpeak": "Tekstin ymmärtäminen ja puhuminen: {{count}}",
-          "participantsListenWrite": "Puheen ymmärtäminen ja kirjoittaminen: {{count}}",
           "participantsSpeak": "Puhuminen: {{count}} / {{max}}",
           "participantsWrite": "Kirjoittaminen: {{count}} / {{max}}"
         },
@@ -241,7 +239,9 @@
             "createButton": "Luo tutkintotilaisuus",
             "createTitle": "Luo tutkintotilaisuus",
             "errors": {
-              "required": "Tieto on pakollinen"
+              "required": "Tieto on pakollinen",
+              "startTimeReadListenNotAllowed": "Tekstin tai puheen ymmärtämisen osakokeen alkamisajan on oltava klo 8.00–13.00 tai 15.00–18.00.",
+              "startTimeSpeakWriteNotAllowed": "Kirjoittamisen tai puhumisen osakokeen alkamisajan on oltava klo 14.00–16.00."
             },
             "extraInformationHeading": "Lisätiedot",
             "fields": {
@@ -281,11 +281,13 @@
             "title": "Vahvista siirto"
           }
         },
+        "queueEnded": "Jonotus päättynyt",
+        "queueEnds": "Jonotus päättyy",
         "tabs": {
           "admissions": "Ilmoittautuneet ({{ num }})",
-          "queued": "Jonossa ({{ num }})",
+          "cancelledOrExpired": "Peruttu tai erääntynyt ({{ num }})",
           "paidAndCancelled": "Maksanut ja peruttu ({{ num }})",
-          "cancelledOrExpired": "Peruttu tai erääntynyt ({{ num }})"
+          "queued": "Jonossa ({{ num }})"
         }
       },
       "clerkFreeRegistration": {
@@ -418,23 +420,6 @@
         "tabs": {
           "pending": "Odottavat tarkastukset",
           "previous": "Aiemmat tarkastukset"
-        }
-      },
-      "clerkStatistics": {
-        "clearFilters": "Tyhjennä hakuehdot",
-        "description": "Valitse alta päivämäärät, joiden ajalta haluat tarkastella tilastoja. Voit rajata tilastoja myös muilla valinnoilla.",
-        "download": "Muodosta raportti (.xlsx)",
-        "fields": {
-          "dateRange": "Aikaväli",
-          "language": "Kieli",
-          "level": "Taso",
-          "municipality": "Paikkakunta",
-          "organizer": "Järjestäjä"
-        },
-        "placeholder": "Valitse...",
-        "toasts": {
-          "downloadError": "Raportin luominen epäonnistui",
-          "emptyResult": "Ei hakutuloksia"
         }
       },
       "clerkPaymentReport": {
@@ -624,9 +609,9 @@
           },
           "subtests": {
             "ALL_PARTS": "Kaikki osakokeet",
+            "LISTEN": "Puheen ymmärtäminen",
             "READ": "Tekstin ymmärtäminen",
             "SPEAK": "Puhuminen",
-            "LISTEN": "Puheen ymmärtäminen",
             "WRITE": "Kirjoittaminen"
           }
         },
@@ -689,6 +674,23 @@
             }
           }
         }
+      },
+      "clerkStatistics": {
+        "clearFilters": "Tyhjennä hakuehdot",
+        "description": "Valitse alta päivämäärät, joiden ajalta haluat tarkastella tilastoja. Voit rajata tilastoja myös muilla valinnoilla.",
+        "download": "Muodosta raportti (.xlsx)",
+        "fields": {
+          "dateRange": "Aikaväli",
+          "language": "Kieli",
+          "level": "Taso",
+          "municipality": "Paikkakunta",
+          "organizer": "Järjestäjä"
+        },
+        "placeholder": "Valitse...",
+        "toasts": {
+          "downloadError": "Raportin luominen epäonnistui",
+          "emptyResult": "Ei hakutuloksia"
+        }
       }
     },
     "pages": {
@@ -710,14 +712,14 @@
       "clerkPaymentReportPage": {
         "heading": "Raportit ja tilastot"
       },
-      "clerkStatisticsPage": {
-        "heading": "Tilastot"
-      },
       "clerkQuarantinePage": {
         "heading": "Osallistumiskiellot"
       },
       "clerkRegisterPage": {
         "heading": "Kielitutkintojen järjestäjärekisteri"
+      },
+      "clerkStatisticsPage": {
+        "heading": "Tilastot"
       },
       "notFoundPage": {
         "description": "Please check the website address or return to the front page.",

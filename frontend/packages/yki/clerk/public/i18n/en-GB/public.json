@@ -77,10 +77,10 @@
               },
               "registrationState": {
                 "CANCELLED": "Peruttu",
-                "QUEUE_CANCELLED": "Jonotus peruttu",
                 "COMPLETED": "Maksanut",
                 "EXPIRED": "Erääntynyt",
                 "PAID_AND_CANCELLED": "Maksanut ja peruttu",
+                "QUEUE_CANCELLED": "Jonotus peruttu",
                 "SUBMITTED": "Ei Maksanut"
               }
             }
@@ -210,18 +210,16 @@
         }
       },
       "clerkExamSessionRegistrations": {
-        "queueEnds": "Queue closes",
-        "queueEnded": "Queue closed",
         "buttons": {
           "downloadExcel": "Lataa excel",
           "downloadPaymentReport": "Download payment report",
-          "onlyPaid": "Näytä vain maksaneet",
           "edit": "Muokkaa",
+          "onlyPaid": "Näytä vain maksaneet",
           "participants": "Ilmoittautuneita: {{count}} / {{max}}",
           "participantsListen": "Puheen ymmärtäminen: {{count}} / {{max}}",
+          "participantsListenWrite": "Puheen ymmärtäminen ja kirjoittaminen: {{count}}",
           "participantsRead": "Tekstin ymmärtäminen: {{count}} / {{max}}",
           "participantsReadSpeak": "Tekstin ymmärtäminen ja puhuminen: {{count}}",
-          "participantsListenWrite": "Puheen ymmärtäminen ja kirjoittaminen: {{count}}",
           "participantsSpeak": "Puhuminen: {{count}} / {{max}}",
           "participantsWrite": "Kirjoittaminen: {{count}} / {{max}}"
         },
@@ -241,7 +239,9 @@
             "createButton": "Luo tutkintotilaisuus",
             "createTitle": "Luo tutkintotilaisuus",
             "errors": {
-              "required": "Tieto on pakollinen"
+              "required": "Tieto on pakollinen",
+              "startTimeReadListenNotAllowed": "The reading or listening comprehension test must start between 08:00 and 13:00 or between 15:00 and 18:00.",
+              "startTimeSpeakWriteNotAllowed": "The writing or speaking test must start between 14:00 and 16:00."
             },
             "extraInformationHeading": "Lisätiedot",
             "fields": {
@@ -281,11 +281,13 @@
             "title": "Vahvista siirto"
           }
         },
+        "queueEnded": "Queue closed",
+        "queueEnds": "Queue closes",
         "tabs": {
           "admissions": "Ilmoittautuneet ({{ num }})",
-          "queued": "Jonossa ({{ num }})",
+          "cancelledOrExpired": "Peruttu tai erääntynyt ({{ num }})",
           "paidAndCancelled": "Maksanut ja peruttu ({{ num }})",
-          "cancelledOrExpired": "Peruttu tai erääntynyt ({{ num }})"
+          "queued": "Jonossa ({{ num }})"
         }
       },
       "clerkFreeRegistration": {
@@ -607,9 +609,9 @@
           },
           "subtests": {
             "ALL_PARTS": "Kaikki osakokeet",
+            "LISTEN": "Puheen ymmärtäminen",
             "READ": "Tekstin ymmärtäminen",
             "SPEAK": "Puhuminen",
-            "LISTEN": "Puheen ymmärtäminen",
             "WRITE": "Kirjoittaminen"
           }
         },
