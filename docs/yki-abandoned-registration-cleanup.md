@@ -1,7 +1,7 @@
 # Abandoned registration cleanup
 
 The YKI Java backend removes registrations whose state is `STARTED`, whose `form` is SQL
-`NULL`, and whose exam date plus two calendar months is on or before the run's Helsinki date.
+`NULL`, and whose exam date plus two calendar months is on or before the date of the run.
 The date comes from the current `exam_session_id`, through `exam_session.exam_date_id`.
 Both admission and queue registrations qualify, including legacy registrations without an
 identity. Associated login links and draft education data are deleted with the registration.
@@ -13,9 +13,9 @@ equivalent at month ends. Registration creation and expiry timestamps do not aff
 
 ## Schedule and limits
 
-- Daily at **02:15 Europe/Helsinki**, with ShedLock name `abandonedRegistrationCleanup`.
-- Both `app.v2.enabled` and the cleanup enablement property must be `true` for the job to
-  be scheduled. A missing or false V2 flag disables cleanup and its monitoring.
+- Daily at **02:15**, with ShedLock name `abandonedRegistrationCleanup`.
+- `app.v2.enabled` is checked inside the lock on every run. When it is `false`, the run takes
+  the lock and returns without deleting anything, so `ScheduledTaskMonitor` still sees the task run.
 - `app.scheduling.abandoned-registration-cleanup.enabled` is `true` in the application and
   `false` in the PostgreSQL test profile. Override it to `false` to disable the job.
   The Spring environment-variable equivalent is
@@ -35,7 +35,7 @@ ShedLock coordinates scheduler instances, not application rows.
 
 A concurrent reference or an unhandled foreign key can also prevent deletion. The whole batch
 then rolls back and the run stops. Earlier batches remain committed; the next daily run retries
-remaining work. Repeated failures and run-limit warnings require investigation.
+remaining work. Repeated failures and run summaries that report the run limit require investigation.
 
 ## Related records
 
@@ -125,10 +125,11 @@ Batch logs include deleted registrations and identities, identities retained in 
 and skipped candidates (zero for a committed batch: changed eligibility rolls back the batch).
 An identity shared across batches may be retained in one batch and deleted later.
 
-Failures use `[ERROR_SCHEDULED_TASK]`. Run-limit warnings indicate that work may remain.
+Failures use `[ERROR_SCHEDULED_TASK]`. The run summary says when the run stopped at its
+batch or time limit, meaning work may remain for the next night.
 No forms, email addresses or link codes are logged by cleanup.
 
-`ScheduledTaskMonitor` checks this job only when both V2 and cleanup are enabled. Its maximum age is 26 hours,
+`ScheduledTaskMonitor` checks this job whenever the cleanup property is enabled, regardless of V2. Its maximum age is 26 hours,
 allowing for the 25-hour autumn DST day. A missing lock row has a 26-hour startup grace
 period for the first scheduled run. Existing stale lock rows are checked immediately.
 ShedLock age records execution attempts, not successful completion; inspect failure logs too.
@@ -142,5 +143,5 @@ boundaries, exact form/state scope, draft and education-child deletion, unchange
 JPA event reads after deletion, the legacy statistics cursor/query, existing report figures, both
 migration constraint names, batch progression, shared identities and rollback. Concurrent-writer
 tests verify ordinary selection, eligibility rechecks, and restoration of draft data after a
-concurrent submission, form/date change or newly added reference. Scheduler tests cover the
-Helsinki date, V2 enablement, bounded runs, retry after failure and monitoring thresholds.
+concurrent submission, form/date change or newly added reference. Scheduler tests cover
+enablement, the V2 check, bounded runs, retry after failure and monitoring thresholds.

@@ -24,17 +24,15 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 class ScheduledTaskMonitorTest {
 
-  @ParameterizedTest
-  @CsvSource({ "false,false", "false,true", "true,false" })
-  void testDoesNotMonitorCleanupWhenEitherFlagIsDisabled(final boolean cleanupEnabled, final boolean v2Enabled) {
+  @Test
+  void testDoesNotMonitorCleanupWhenItIsDisabled() {
     final ShedLockRepository repository = mockShedLockRepository(null);
     final ScheduledTaskMonitor monitor = new ScheduledTaskMonitor(
       mockTaskLockRepository(1.0),
       repository,
       runtimeFlagRepository(null)
     );
-    ReflectionTestUtils.setField(monitor, "abandonedRegistrationCleanupEnabled", cleanupEnabled);
-    ReflectionTestUtils.setField(monitor, "v2Enabled", v2Enabled);
+    ReflectionTestUtils.setField(monitor, "abandonedRegistrationCleanupEnabled", false);
     monitor.monitorScheduledTasks();
     verify(repository, never()).findAgeInSeconds(AbandonedRegistrationCleanupScheduledTask.LOCK_NAME);
   }
@@ -57,7 +55,6 @@ class ScheduledTaskMonitorTest {
       runtimeFlagRepository(null)
     );
     ReflectionTestUtils.setField(monitor, "abandonedRegistrationCleanupEnabled", true);
-    ReflectionTestUtils.setField(monitor, "v2Enabled", true);
     ReflectionTestUtils.setField(
       monitor,
       "startedAtNanos",
