@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Released]
 
+## [1.17.2] - 2026-12-28
+
+### Fixed
+
+- CustomButtonLink renders a single link styled as a button, preserving React Router navigation without nesting interactive elements.
+- Disabled CustomButtonLink controls render native disabled buttons without a navigation destination or click handler.
+
 ## [1.17.1] - 2026-10-07
 
 ### Changed
