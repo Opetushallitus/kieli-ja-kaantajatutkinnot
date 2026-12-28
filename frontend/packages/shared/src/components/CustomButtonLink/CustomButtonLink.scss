@@ -1,4 +1,4 @@
-// Prevent stretching in flex columns; MUI fullWidth and caller styles take precedence.
-:where(.custom-button-link) {
+// Prevent stretching in flex columns.
+.custom-button-link {
   width: fit-content;
 }
