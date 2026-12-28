@@ -183,7 +183,7 @@ describe('CustomButtonLink', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
   it.each([false, true])(
-    'preserves default, full and custom widths when disabled=%s',
+    'preserves the sizing class, fullWidth and custom sx when disabled=%s',
     (disabled) => {
       const view = (props: { fullWidth?: boolean; sx?: { width: string } }) => (
         <BrowserRouter>
@@ -195,11 +195,13 @@ describe('CustomButtonLink', () => {
         </BrowserRouter>
       );
       const { rerender } = render(view({}));
-      expect(screen.getByText('Continue')).toHaveStyle({
-        width: 'fit-content',
-      });
+      expect(screen.getByText('Continue')).toHaveClass('custom-button-link');
       rerender(view({ fullWidth: true }));
       expect(screen.getByText('Continue')).toHaveStyle({ width: '100%' });
+      expect(screen.getByText('Continue')).toHaveClass(
+        'custom-button-link',
+        'MuiButton-fullWidth',
+      );
       rerender(view({ sx: { width: '240px' } }));
       expect(screen.getByText('Continue')).toHaveStyle({ width: '240px' });
     },

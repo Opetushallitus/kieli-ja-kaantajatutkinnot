@@ -2,6 +2,8 @@ import { Button, ButtonProps } from '@mui/material';
 import { DOMAttributes, FC } from 'react';
 import { Link, LinkProps } from 'react-router';
 
+import './CustomButtonLink.scss';
+
 // Event handlers must support both the link and the disabled button root.
 type CustomButtonLinkProps = Omit<
   ButtonProps,
@@ -16,15 +18,12 @@ export const CustomButtonLink: FC<CustomButtonLinkProps> = ({
   rel,
   disabled,
   onClick,
-  fullWidth,
-  sx = [],
+  className,
   ...btnProps
 }) => {
-  // Without a wrapper, flex-column parents would stretch a default-width link.
-  const buttonSx = [
-    { width: fullWidth ? '100%' : 'fit-content' },
-    ...(Array.isArray(sx) ? sx : [sx]),
-  ];
+  const buttonClassName = ['custom-button-link', className]
+    .filter(Boolean)
+    .join(' ');
 
   if (disabled) {
     return (
@@ -32,8 +31,7 @@ export const CustomButtonLink: FC<CustomButtonLinkProps> = ({
         {...btnProps}
         component="button"
         disabled
-        fullWidth={fullWidth}
-        sx={buttonSx}
+        className={buttonClassName}
       />
     );
   }
@@ -46,8 +44,7 @@ export const CustomButtonLink: FC<CustomButtonLinkProps> = ({
       target={target}
       rel={rel}
       onClick={onClick}
-      fullWidth={fullWidth}
-      sx={buttonSx}
+      className={buttonClassName}
     />
   );
 };
