@@ -870,15 +870,14 @@ exports[`InitRegistrationPage should prompt user to first identify if regular ad
                   <div
                     class="rows flex-end gapped margin-top-lg align-items-center"
                   >
-                    <a
+                    <button
                       class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textSecondary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorSecondary MuiButton-disableElevation css-1jnk4e2-MuiButtonBase-root-MuiButton-root"
-                      data-discover="true"
                       data-testid="public-registration__controlButtons__abort"
-                      href="/yki/ilmoittautuminen"
                       tabindex="0"
+                      type="button"
                     >
                       Keskeytä ilmoittautuminen
-                    </a>
+                    </button>
                   </div>
                 </div>
               </div>

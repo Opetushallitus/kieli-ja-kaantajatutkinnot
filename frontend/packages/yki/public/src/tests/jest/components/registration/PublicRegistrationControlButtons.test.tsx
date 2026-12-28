@@ -61,21 +61,19 @@ const renderControls = (step: PublicRegistrationFormStep) => {
 };
 
 describe('aborting registration', () => {
-  it.each(['click', 'Enter'])(
+  it.each(['click', 'Enter', 'Space'])(
     'cancels the reservation and navigates from identification on %s',
     async (activation) => {
       const { store, dispatch, router, user } = renderControls(
         PublicRegistrationFormStep.Identify,
       );
-      const abort = screen.getByTestId(
-        'public-registration__controlButtons__abort',
-      );
+      const abort = screen.getByRole('button', { name: 'abortRegistration' });
 
       if (activation === 'click') {
         await user.click(abort);
       } else {
         abort.focus();
-        await user.keyboard('{Enter}');
+        await user.keyboard(activation === 'Enter' ? '{Enter}' : ' ');
       }
 
       expect(
@@ -96,9 +94,7 @@ describe('aborting registration', () => {
       PublicRegistrationFormStep.Register,
     );
 
-    await user.click(
-      screen.getByTestId('public-registration__controlButtons__abort'),
-    );
+    await user.click(screen.getByRole('button', { name: 'abortRegistration' }));
 
     const dialog = await screen.findByRole('dialog');
     expect(router.state.location.pathname).toBe(registrationPath);
@@ -124,7 +120,7 @@ describe('aborting registration', () => {
       );
 
       await user.click(
-        screen.getByTestId('public-registration__controlButtons__abort'),
+        screen.getByRole('button', { name: 'abortRegistration' }),
       );
       const dialog = await screen.findByRole('dialog');
 
