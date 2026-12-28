@@ -3,15 +3,10 @@
 exports[`CustomButtonLink should render correctly 1`] = `
 <div>
   <a
-    class="custom-button-link"
+    class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorPrimary css-1uent87-MuiButtonBase-root-MuiButton-root"
     data-discover="true"
     href="/"
-  >
-    <button
-      class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textPrimary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorPrimary css-1uent87-MuiButtonBase-root-MuiButton-root"
-      tabindex="0"
-      type="button"
-    />
-  </a>
+    tabindex="0"
+  />
 </div>
 `;
