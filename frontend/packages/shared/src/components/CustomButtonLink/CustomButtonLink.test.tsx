@@ -182,4 +182,26 @@ describe('CustomButtonLink', () => {
     ).toBeVisible();
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+  it.each([false, true])(
+    'preserves default, full and custom widths when disabled=%s',
+    (disabled) => {
+      const view = (props: { fullWidth?: boolean; sx?: { width: string } }) => (
+        <BrowserRouter>
+          <div style={{ display: 'flex', flexDirection: 'column', width: 900 }}>
+            <CustomButtonLink to="/" disabled={disabled} {...props}>
+              Continue
+            </CustomButtonLink>
+          </div>
+        </BrowserRouter>
+      );
+      const { rerender } = render(view({}));
+      expect(screen.getByText('Continue')).toHaveStyle({
+        width: 'fit-content',
+      });
+      rerender(view({ fullWidth: true }));
+      expect(screen.getByText('Continue')).toHaveStyle({ width: '100%' });
+      rerender(view({ sx: { width: '240px' } }));
+      expect(screen.getByText('Continue')).toHaveStyle({ width: '240px' });
+    },
+  );
 });

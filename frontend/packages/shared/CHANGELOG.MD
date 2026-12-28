@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - CustomButtonLink renders a single link styled as a button, preserving React Router navigation without nesting interactive elements.
 - Disabled CustomButtonLink controls render native disabled buttons without a navigation destination or click handler.
+- CustomButtonLink retains content-sized width in column layouts unless fullWidth or a custom width is requested.
 
 ## [1.17.1] - 2026-10-07
 

@@ -16,10 +16,26 @@ export const CustomButtonLink: FC<CustomButtonLinkProps> = ({
   rel,
   disabled,
   onClick,
+  fullWidth,
+  sx = [],
   ...btnProps
 }) => {
+  // Without a wrapper, flex-column parents would stretch a default-width link.
+  const buttonSx = [
+    { width: fullWidth ? '100%' : 'fit-content' },
+    ...(Array.isArray(sx) ? sx : [sx]),
+  ];
+
   if (disabled) {
-    return <Button {...btnProps} component="button" disabled />;
+    return (
+      <Button
+        {...btnProps}
+        component="button"
+        disabled
+        fullWidth={fullWidth}
+        sx={buttonSx}
+      />
+    );
   }
 
   return (
@@ -30,6 +46,8 @@ export const CustomButtonLink: FC<CustomButtonLinkProps> = ({
       target={target}
       rel={rel}
       onClick={onClick}
+      fullWidth={fullWidth}
+      sx={buttonSx}
     />
   );
 };
