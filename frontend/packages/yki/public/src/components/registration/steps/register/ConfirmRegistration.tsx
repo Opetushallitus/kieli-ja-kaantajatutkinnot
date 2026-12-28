@@ -54,15 +54,14 @@ export const ConfirmRegistration = ({
         {t('payImmediately.text1')} {t('payImmediately.text2')}
       </Text>
       <div className="columns">
-        <a href={paymentDetails.payment_url}>
-          <CustomButton
-            color={Color.Secondary}
-            variant={Variant.Contained}
-            fullWidth={isPhone}
-          >
-            {t('payImmediately.action')}
-          </CustomButton>
-        </a>
+        <CustomButton
+          href={paymentDetails.payment_url}
+          color={Color.Secondary}
+          variant={Variant.Contained}
+          fullWidth={isPhone}
+        >
+          {t('payImmediately.action')}
+        </CustomButton>
       </div>
       <PaymentServiceProvider />
     </div>
