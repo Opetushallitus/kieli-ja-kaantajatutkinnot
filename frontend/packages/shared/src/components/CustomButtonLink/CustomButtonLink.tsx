@@ -1,21 +1,50 @@
 import { Button, ButtonProps } from '@mui/material';
-import { FC } from 'react';
+import { DOMAttributes, FC } from 'react';
 import { Link, LinkProps } from 'react-router';
 
 import './CustomButtonLink.scss';
 
-type CustomButtonLinkProps = ButtonProps &
+// Event handlers must support both the link and the disabled button root.
+type CustomButtonLinkProps = Omit<
+  ButtonProps,
+  keyof DOMAttributes<HTMLElement> | 'ref' | 'href' | 'component'
+> &
+  DOMAttributes<HTMLElement> &
   Pick<LinkProps, 'target' | 'rel' | 'to'>;
 
 export const CustomButtonLink: FC<CustomButtonLinkProps> = ({
   to,
   target,
   rel,
+  disabled,
+  onClick,
+  className,
   ...btnProps
 }) => {
+  const buttonClassName = ['custom-button-link', className]
+    .filter(Boolean)
+    .join(' ');
+
+  if (disabled) {
+    return (
+      <Button
+        {...btnProps}
+        component="button"
+        disabled
+        className={buttonClassName}
+      />
+    );
+  }
+
   return (
-    <Link className="custom-button-link" to={to} target={target} rel={rel}>
-      <Button {...btnProps}></Button>
-    </Link>
+    <Button
+      {...btnProps}
+      component={Link}
+      to={to}
+      target={target}
+      rel={rel}
+      onClick={onClick}
+      className={buttonClassName}
+    />
   );
 };

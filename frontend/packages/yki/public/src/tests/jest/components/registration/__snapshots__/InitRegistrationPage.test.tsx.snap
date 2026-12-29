@@ -870,20 +870,14 @@ exports[`InitRegistrationPage should prompt user to first identify if regular ad
                   <div
                     class="rows flex-end gapped margin-top-lg align-items-center"
                   >
-                    <a
-                      class="custom-button-link"
-                      data-discover="true"
-                      href="/yki/ilmoittautuminen"
+                    <button
+                      class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textSecondary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorSecondary MuiButton-disableElevation css-1jnk4e2-MuiButtonBase-root-MuiButton-root"
+                      data-testid="public-registration__controlButtons__abort"
+                      tabindex="0"
+                      type="button"
                     >
-                      <button
-                        class="MuiButtonBase-root MuiButton-root MuiButton-text MuiButton-textSecondary MuiButton-sizeMedium MuiButton-textSizeMedium MuiButton-colorSecondary MuiButton-disableElevation css-1jnk4e2-MuiButtonBase-root-MuiButton-root"
-                        data-testid="public-registration__controlButtons__abort"
-                        tabindex="0"
-                        type="button"
-                      >
-                        Keskeytä ilmoittautuminen
-                      </button>
-                    </a>
+                      Keskeytä ilmoittautuminen
+                    </button>
                   </div>
                 </div>
               </div>

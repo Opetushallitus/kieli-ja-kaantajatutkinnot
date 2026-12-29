@@ -90,7 +90,7 @@ afterEach(() => cancelSaga?.());
 describe('payment confirmation opened directly from email', () => {
   it('shows the listening fee instead of undefined or the outdated full-exam fee', async () => {
     const store = renderEmailPaymentLink();
-    await screen.findByRole('button', { name: 'Maksa tutkintomaksu' });
+    await screen.findByRole('link', { name: 'Maksa tutkintomaksu' });
 
     expect(
       screen.getByText('Tutkintomaksu').nextElementSibling,
@@ -103,7 +103,7 @@ describe('payment confirmation opened directly from email', () => {
 
   it('shows the listening start time instead of just klo', async () => {
     renderEmailPaymentLink();
-    await screen.findByRole('button', { name: 'Maksa tutkintomaksu' });
+    await screen.findByRole('link', { name: 'Maksa tutkintomaksu' });
 
     expect(
       screen.getByText('Testin alkamisaika').nextElementSibling,
@@ -112,12 +112,18 @@ describe('payment confirmation opened directly from email', () => {
       'Puheen ymmärtäminen',
     );
     expect(screen.queryByText('klo', { exact: true })).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Maksa tutkintomaksu' }),
-    ).toHaveAttribute(
+    const paymentLink = screen.getByRole('link', {
+      name: 'Maksa tutkintomaksu',
+    });
+    expect(paymentLink).toHaveAttribute(
       'href',
       '/yki/api/person/registration/191918/payment-redirect?lang=fi',
     );
+    expect(paymentLink).toHaveClass('MuiButton-root');
+    expect(paymentLink.querySelector('button, a')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Maksa tutkintomaksu' }),
+    ).not.toBeInTheDocument();
     await waitFor(() => expect(sessionRequests).toHaveBeenCalledTimes(1));
   });
 
@@ -168,7 +174,7 @@ describe('payment confirmation opened directly from email', () => {
         ),
       );
       renderEmailPaymentLink();
-      await screen.findByRole('button', { name: 'Maksa tutkintomaksu' });
+      await screen.findByRole('link', { name: 'Maksa tutkintomaksu' });
 
       expect(
         screen.getByText('Tutkintomaksu').nextElementSibling,
@@ -199,7 +205,7 @@ describe('payment confirmation opened directly from email', () => {
         }),
       },
     });
-    await screen.findByRole('button', { name: 'Maksa tutkintomaksu' });
+    await screen.findByRole('link', { name: 'Maksa tutkintomaksu' });
 
     expect(screen.getByText('klo 09:00')).toBeVisible();
     expect(screen.queryByText('klo 18:00')).not.toBeInTheDocument();
@@ -224,7 +230,7 @@ describe('payment confirmation opened directly from email', () => {
     try {
       await waitFor(() => expect(sessionRequests).toHaveBeenCalled());
       expect(
-        screen.queryByRole('button', { name: 'Maksa tutkintomaksu' }),
+        screen.queryByRole('link', { name: 'Maksa tutkintomaksu' }),
       ).not.toBeInTheDocument();
       expect(screen.queryByText('undefined €')).not.toBeInTheDocument();
       expect(
@@ -234,7 +240,7 @@ describe('payment confirmation opened directly from email', () => {
       releaseSession();
     }
 
-    await screen.findByRole('button', { name: 'Maksa tutkintomaksu' });
+    await screen.findByRole('link', { name: 'Maksa tutkintomaksu' });
     expect(screen.getByText('43 €')).toBeVisible();
     expect(screen.getByText('klo 09:00')).toBeVisible();
   });
@@ -255,7 +261,7 @@ describe('payment confirmation opened directly from email', () => {
     expect(store.getState().APIError.message).toBeTruthy();
     expect(sessionRequests).toHaveBeenCalledTimes(1);
     expect(
-      screen.queryByRole('button', { name: 'Maksa tutkintomaksu' }),
+      screen.queryByRole('link', { name: 'Maksa tutkintomaksu' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('undefined €')).not.toBeInTheDocument();
   });

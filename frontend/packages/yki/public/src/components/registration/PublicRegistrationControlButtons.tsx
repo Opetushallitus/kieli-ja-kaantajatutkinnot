@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
 import {
   CustomButton,
-  CustomButtonLink,
   LoadingProgressIndicator,
   StackableMobileAppBar,
 } from 'shared/components';
@@ -30,6 +30,7 @@ import { registrationSelector } from 'redux/selectors/registration';
 
 const AbortButton = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const { t } = usePublicTranslation({
     keyPrefix: 'yki.component.registration.controlButtons',
   });
@@ -40,20 +41,18 @@ const AbortButton = () => {
       // If user is however on the identification step, we must abort the reservation ourselves.
       dispatch(cancelRegistration());
     }
+    navigate(AppRoutes.Registration);
   };
 
   return (
-    <>
-      <CustomButtonLink
-        variant={Variant.Text}
-        color={Color.Secondary}
-        to={AppRoutes.Registration}
-        onClick={onAbort}
-        data-testid="public-registration__controlButtons__abort"
-      >
-        {t('abortRegistration')}
-      </CustomButtonLink>
-    </>
+    <CustomButton
+      variant={Variant.Text}
+      color={Color.Secondary}
+      onClick={onAbort}
+      data-testid="public-registration__controlButtons__abort"
+    >
+      {t('abortRegistration')}
+    </CustomButton>
   );
 };
 
