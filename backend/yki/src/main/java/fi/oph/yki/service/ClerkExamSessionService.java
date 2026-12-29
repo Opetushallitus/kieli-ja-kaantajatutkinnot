@@ -5,6 +5,7 @@ import fi.oph.yki.api.dto.clerk.ClerkExamSessionDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionLocationDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionSummaryDTO;
 import fi.oph.yki.api.dto.clerk.ClerkExamSessionUpdateDTO;
+import fi.oph.yki.api.dto.clerk.ClerkPaymentReportRequestDTO;
 import fi.oph.yki.api.dto.clerk.ClerkRegistrationDTO;
 import fi.oph.yki.audit.AuditService;
 import fi.oph.yki.audit.YkiOperation;
@@ -27,6 +28,7 @@ import fi.oph.yki.repository.RegistrationWithQueuePositionProjection;
 import fi.oph.yki.util.RegistrationUtil;
 import fi.oph.yki.view.ExamSessionXlsxDataRowUtil;
 import fi.oph.yki.view.ExamSessionXlsxView;
+import fi.oph.yki.view.PaymentReportXlsxView;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,6 +51,7 @@ public class ClerkExamSessionService {
   private final OrganizerRepository organizerRepository;
   private final AuditService auditService;
   private final OnrService onrService;
+  private final ClerkPaymentReportService clerkPaymentReportService;
   private static final Logger LOG = LoggerFactory.getLogger(ClerkExamSessionService.class);
 
   private void assertOrganizerAccess(final String oid, final Long examSessionId) {
@@ -258,6 +261,19 @@ public class ClerkExamSessionService {
       .contactEmail(examSession.getContactEmail())
       .contactPhoneNumber(examSession.getContactPhoneNumber())
       .build();
+  }
+
+  @Transactional(readOnly = true)
+  public AbstractXlsxView getPaymentReportExcel(final String oid, final long examSessionId) {
+    assertOrganizerAccess(oid, examSessionId);
+    auditService.logById(YkiOperation.DOWNLOAD_EXAM_SESSION_PAYMENT_REPORT, examSessionId);
+    final var examSession = examSessionRepository.getReferenceById(examSessionId);
+    final var examDate = examSession.getExamDate().getExamDate();
+    final var report = clerkPaymentReportService.getPaymentReport(
+      ClerkPaymentReportRequestDTO.builder().from(examDate).to(examDate).organizers(List.of(oid)).build(),
+      examSessionId
+    );
+    return new PaymentReportXlsxView(report, examDate, examDate, false);
   }
 
   @Transactional(readOnly = true)

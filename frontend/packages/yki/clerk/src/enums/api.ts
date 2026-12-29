@@ -6,6 +6,7 @@ export enum APIEndpoints {
   OrganizerRegistrationCancel = '/yki/v2/api/organizer/:oid/registration/:registrationId',
   OrganizerExamSession = '/yki/v2/api/organizer/:oid/examSession',
   OrganizerExamSessionExcel = '/yki/v2/api/organizer/:oid/examSession/:id/excel',
+  OrganizerExamSessionPaymentReportExcel = '/yki/v2/api/organizer/:oid/examSession/:id/paymentReport/excel',
   ClerkOrganizer = '/yki/v2/api/clerk/organizer',
   AddClerkOrganizer = '/yki/v2/api/clerk/organizer/add',
   ClerkCustomerDetails = '/yki/v2/api/clerk/customer/:oid',

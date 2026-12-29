@@ -7,11 +7,10 @@ import java.util.Map;
 import lombok.NonNull;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.xssf.usermodel.XSSFFont;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.web.servlet.view.document.AbstractXlsxView;
 
 public class ExamSessionXlsxView extends AbstractXlsxView {
@@ -67,7 +66,7 @@ public class ExamSessionXlsxView extends AbstractXlsxView {
   private static void writeSheet(final Workbook workbook, final ExamSessionXlsxSheet sheetData) {
     final Sheet sheet = workbook.createSheet(sheetData.name());
 
-    createExcelHeader((XSSFWorkbook) workbook, sheet, HEADERS);
+    createExcelHeader(workbook, sheet, HEADERS);
 
     for (int i = 0; i < sheetData.rows().size(); i++) {
       final Row row = sheet.createRow(i + 1);
@@ -110,10 +109,10 @@ public class ExamSessionXlsxView extends AbstractXlsxView {
     }
   }
 
-  protected static void createExcelHeader(final XSSFWorkbook workbook, final Sheet sheet, final List<String> headers) {
+  protected static void createExcelHeader(final Workbook workbook, final Sheet sheet, final List<String> headers) {
     final Row header = sheet.createRow(0);
     final CellStyle headerStyle = workbook.createCellStyle();
-    final XSSFFont font = workbook.createFont();
+    final Font font = workbook.createFont();
     font.setBold(true);
     headerStyle.setFont(font);
     for (int i = 0; i < headers.size(); i++) {

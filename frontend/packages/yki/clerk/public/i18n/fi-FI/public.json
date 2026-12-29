@@ -214,6 +214,7 @@
         "queueEnded": "Jonotus päättynyt",
         "buttons": {
           "downloadExcel": "Lataa excel",
+          "downloadPaymentReport": "Lataa maksuraportti",
           "onlyPaid": "Näytä vain maksaneet",
           "edit": "Muokkaa tutkintotilaisuuden tietoja",
           "participants": "Ilmoittautuneita: {{count}} / {{max}}",
@@ -438,9 +439,10 @@
         }
       },
       "clerkPaymentReport": {
-        "description": "Valitse alta päivämäärät joiden ajalta haluat tarkastella toteutuneita tutkintomaksuja. Oletusarvoisesti valittuna on koko edellinen kuukausi. Huomaathan, että mahdollisesti jälkikäteen palautetut tutkintomaksut näkyvät edelleen raportissa maksettuina.",
+        "description": "Valitse alta tutkintopäivät, joiden ajalta haluat tarkastella järjestäjien laskutusoikeutta. Oletusarvoisesti valittuna on koko edellinen kuukausi. Voit rajata raporttia myös järjestäjän mukaan. Raportilla ovat maksetut ilmoittautumiset, myös maksun jälkeen perutut. Maksuttomat ilmoittautumiset ovat mukana raportilla, mutta niistä ei lasketa järjestäjäkorvausta.",
         "download": "Muodosta raportti (.xlsx)",
         "from": "Mistä",
+        "organizer": "Järjestäjä",
         "title": "Tutkintomaksujen raportointi",
         "to": "Mihin",
         "toasts": {

@@ -22,6 +22,7 @@ declare global {
       openClerkExamDatesPage(): void;
       openClerkQuarantinePage(): void;
       openClerkStatisticsPage(): void;
+      openClerkPaymentReportPage(): void;
       mockAuthUser(user: import('interfaces/session').User): void;
     }
   }

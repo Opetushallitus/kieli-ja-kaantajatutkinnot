@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import { use } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { Route, Routes } from 'react-router';
 
 import { ClerkExamSessionRegistrations } from 'components/clerkExamSession/ClerkExamSessionRegistrations';
 import {
@@ -103,6 +104,47 @@ const participantNames = () =>
 describe.each<RouteType>(['clerk', 'organizer'])(
   '%s exam registrations',
   (route) => {
+    it('offers the session payment report only on the organiser route', async () => {
+      const user = userEvent.setup();
+      const open = jest.spyOn(window, 'open').mockImplementation(() => null);
+      window.history.replaceState({}, '', '/organizer/test-organizer');
+      try {
+        render(
+          <DefaultProviders>
+            <Routes>
+              <Route
+                path="/organizer/:oid"
+                element={
+                  <ClerkExamSessionRegistrations
+                    examSession={examSession}
+                    route={route}
+                  />
+                }
+              />
+            </Routes>
+          </DefaultProviders>,
+        );
+        expect(
+          screen.getByRole('button', { name: 'Lataa excel' }),
+        ).toBeVisible();
+        if (route === 'organizer') {
+          await user.click(
+            screen.getByRole('button', { name: 'Lataa maksuraportti' }),
+          );
+          expect(open).toHaveBeenCalledWith(
+            `/yki/v2/api/organizer/test-organizer/examSession/${examSession.id}/paymentReport/excel`,
+          );
+        } else {
+          expect(
+            screen.queryByRole('button', { name: 'Lataa maksuraportti' }),
+          ).not.toBeInTheDocument();
+        }
+      } finally {
+        open.mockRestore();
+        window.history.replaceState({}, '', '/');
+      }
+    });
+
     it('keeps all queue registrations separate from admission status tabs', async () => {
       const user = userEvent.setup();
       render(
