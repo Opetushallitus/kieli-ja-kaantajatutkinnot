@@ -3092,7 +3092,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@opetushallitus/kieli-ja-kaantajatutkinnot.akr@workspace:packages/akr"
   dependencies:
-    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.3"
+    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.4"
   languageName: unknown
   linkType: soft
 
@@ -3100,7 +3100,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@opetushallitus/kieli-ja-kaantajatutkinnot.otr@workspace:packages/otr"
   dependencies:
-    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.3"
+    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.4"
   languageName: unknown
   linkType: soft
 
@@ -3197,7 +3197,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@opetushallitus/kieli-ja-kaantajatutkinnot.shared@workspace:packages/shared, shared@npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.3":
+"@opetushallitus/kieli-ja-kaantajatutkinnot.shared@workspace:packages/shared, shared@npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.4":
   version: 0.0.0-use.local
   resolution: "@opetushallitus/kieli-ja-kaantajatutkinnot.shared@workspace:packages/shared"
   languageName: unknown
@@ -3208,7 +3208,7 @@ __metadata:
   resolution: "@opetushallitus/kieli-ja-kaantajatutkinnot.vkt@workspace:packages/vkt"
   dependencies:
     reduxjs-toolkit-persist: "npm:^7.2.1"
-    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.3"
+    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.4"
   languageName: unknown
   linkType: soft
 
@@ -3216,7 +3216,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@opetushallitus/kieli-ja-kaantajatutkinnot.yki.clerk@workspace:packages/yki/clerk"
   dependencies:
-    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.3"
+    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.4"
   languageName: unknown
   linkType: soft
 
@@ -3225,7 +3225,7 @@ __metadata:
   resolution: "@opetushallitus/kieli-ja-kaantajatutkinnot.yki@workspace:packages/yki/public"
   dependencies:
     "@fontsource/open-sans": "npm:^5.2.7"
-    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.3"
+    shared: "npm:@opetushallitus/kieli-ja-kaantajatutkinnot.shared@1.17.4"
   languageName: unknown
   linkType: soft
 

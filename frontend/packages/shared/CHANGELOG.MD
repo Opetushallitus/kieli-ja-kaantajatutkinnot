@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+## [Released]
+
+## [1.17.4] - 2026-12-29
+
 ### Fixed
 
 - Ordinary link hover highlighting no longer overrides MUI button-link backgrounds.
-
-## [Released]
 
 ## [1.17.3] - 2026-12-28
 
