@@ -46,7 +46,16 @@ exports[`digital exam session format snapshots renders with description=true 1`]
     >
       Digitesti
     </p>
-     - Testi tehdään testipaikalla järjestäjän tarjoamalla tietokoneella.
+    <span
+      class="exam-session-format__description"
+    >
+      <span
+        class="exam-session-format__separator"
+      >
+         -
+      </span>
+       Testi tehdään testipaikalla järjestäjän tarjoamalla tietokoneella.
+    </span>
   </div>
 </DocumentFragment>
 `;
@@ -103,7 +112,16 @@ exports[`paper exam session format snapshots renders with description=true 1`] =
     >
       Paperitesti
     </p>
-     - Testi tehdään testipaikalla kynällä paperille.
+    <span
+      class="exam-session-format__description"
+    >
+      <span
+        class="exam-session-format__separator"
+      >
+         -
+      </span>
+       Testi tehdään testipaikalla kynällä paperille.
+    </span>
   </div>
 </DocumentFragment>
 `;

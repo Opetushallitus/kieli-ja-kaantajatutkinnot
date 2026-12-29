@@ -24,7 +24,12 @@ export const ExamSessionFormat = ({
     <div className="exam-session-format">
       <Icon className="exam-session-format__icon" />
       <Text className="exam-session-format__label">{t(`${format}.label`)}</Text>
-      {showDescription && ` - ${t(`${format}.description`)}`}
+      {showDescription && (
+        <span className="exam-session-format__description">
+          <span className="exam-session-format__separator">{' -'}</span>
+          {` ${t(`${format}.description`)}`}
+        </span>
+      )}
     </div>
   );
 };

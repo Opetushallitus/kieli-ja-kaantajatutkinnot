@@ -4,6 +4,11 @@
   color: $color-text-primary;
   gap: 0.5rem;
 
+  @include phone {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
   & &__icon {
     align-self: flex-start;
     flex-shrink: 0;
@@ -14,5 +19,18 @@
 
   & &__label {
     font-weight: 600;
+    white-space: nowrap;
+  }
+
+  & &__description {
+    @include phone {
+      grid-column: 1 / -1;
+    }
+  }
+
+  & &__separator {
+    @include phone {
+      display: none;
+    }
   }
 }
