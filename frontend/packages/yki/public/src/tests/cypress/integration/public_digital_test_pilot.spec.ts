@@ -64,6 +64,22 @@ describe('Digital test pilot', () => {
             .should('be.visible')
             .next('dd')
             .should('have.text', `${label} - ${description}`);
+          cy.get('.exam-session-format__separator').should(
+            isPhone ? 'not.be.visible' : 'be.visible',
+          );
+          cy.get('.exam-session-format').should(($format) => {
+            const labelRect = $format
+              .find('.exam-session-format__label')[0]
+              .getBoundingClientRect();
+            const descriptionRect = $format
+              .find('.exam-session-format__description')[0]
+              .getBoundingClientRect();
+            if (isPhone) {
+              expect(descriptionRect.top).to.be.at.least(labelRect.bottom);
+            } else {
+              expect(descriptionRect.left).to.be.at.least(labelRect.right);
+            }
+          });
         });
       });
     });
