@@ -24,6 +24,9 @@
   }
 }
 
-a:hover {
+// OPHKIOS-48 CustomButtonLink hover background fix
+// MUI owns hover backgrounds for links rendered as buttons.
+// stylelint-disable-next-line selector-class-pattern
+a:not(.MuiButton-root):hover {
   background-color: colors.$color-link-hover;
 }
