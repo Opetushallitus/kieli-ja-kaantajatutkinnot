@@ -190,7 +190,7 @@ class PaymentReportXlsxViewTest {
         List.of(
           ClerkPaymentReportRowDTO
             .builder()
-            .organizerCompensation(BigDecimal.ZERO)
+            .organizerCompensation(new BigDecimal("75"))
             .registrationStates(List.of(RegistrationState.COMPLETED, RegistrationState.PAID_AND_CANCELLED))
             .paidAt("2026-03-15 10:30:00, 2026-03-16 11:00:00")
             .reference("YKI-EXAM-1, YKI-EXAM-2")
@@ -247,7 +247,7 @@ class PaymentReportXlsxViewTest {
         cellTexts(sheet.getRow(1)).subList(16, 23)
       );
       assertEquals(List.of("", "-", "-", "-", "-", "-", "-"), cellTexts(sheet.getRow(2)).subList(16, 23));
-      assertEquals(0, sheet.getRow(1).getCell(15).getNumericCellValue());
+      assertEquals(75, sheet.getRow(1).getCell(15).getNumericCellValue());
       assertEquals(100, sheet.getRow(2).getCell(15).getNumericCellValue());
       assertEquals(3, workbook.getSheet("Laskutusoikeus").getRow(0).getLastCellNum());
     }

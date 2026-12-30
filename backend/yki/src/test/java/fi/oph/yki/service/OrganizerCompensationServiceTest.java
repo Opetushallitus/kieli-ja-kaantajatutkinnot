@@ -81,6 +81,10 @@ class OrganizerCompensationServiceTest {
 
     final Map<Long, BigDecimal> amounts = organizerCompensationService.getCompensations(List.of(registration));
     assertAmount(expected, amounts.get(1L));
+
+    when(registration.getFreeRegistration()).thenReturn(true);
+    final var freeAmounts = organizerCompensationService.getCompensations(List.of(registration));
+    assertAmount(expected, freeAmounts.get(1L));
   }
 
   @Test
@@ -146,10 +150,14 @@ class OrganizerCompensationServiceTest {
   }
 
   @Test
-  void testFreeRegistrationsAndEmptyReportsNeedNoSchedule() {
+  void testFreeRegistrationsRequireSchedule() {
     final var free = fullRegistration(1L, EFFECTIVE_FROM, "KESKI");
     when(free.getFreeRegistration()).thenReturn(true);
-    assertEquals(Map.of(1L, BigDecimal.ZERO), organizerCompensationService.getCompensations(List.of(free)));
+    assertMissing(free);
+  }
+
+  @Test
+  void testEmptyReportsNeedNoSchedule() {
     assertEquals(Map.of(), organizerCompensationService.getCompensations(List.of()));
   }
 

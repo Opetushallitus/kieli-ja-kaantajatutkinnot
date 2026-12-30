@@ -193,9 +193,8 @@ public interface RegistrationRepository extends JpaRepository<Registration, Long
   );
 
   /**
-   * Report registrations by exam date, including those cancelled after payment. Free registrations
-   * are flagged for zero compensation. A registration with several paid payments comes back once
-   * for each payment.
+   * Report registrations by exam date, including free registrations and those cancelled after payment.
+   * A registration with several paid payments comes back once for each payment.
    */
   @Query(
     nativeQuery = true,
