@@ -28,17 +28,12 @@ public class OrganizerCompensationService {
   @Transactional(readOnly = true)
   public Map<Long, BigDecimal> getCompensations(final Collection<PaymentReportProjection> registrations) {
     final Map<Long, BigDecimal> compensations = new LinkedHashMap<>();
-    final List<OrganizerCompensationSchedule> schedules = registrations
-        .stream()
-        .anyMatch(row -> !row.getFreeRegistration())
-      ? scheduleRepository.findAllByOrderByEffectiveFromAsc()
-      : List.of();
+    final List<OrganizerCompensationSchedule> schedules = registrations.isEmpty()
+      ? List.of()
+      : scheduleRepository.findAllByOrderByEffectiveFromAsc();
 
     for (final PaymentReportProjection registration : registrations) {
-      compensations.put(
-        registration.getRegistrationId(),
-        registration.getFreeRegistration() ? BigDecimal.ZERO : organizerCompensation(registration, schedules)
-      );
+      compensations.put(registration.getRegistrationId(), organizerCompensation(registration, schedules));
     }
     return compensations;
   }

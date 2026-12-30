@@ -37,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
@@ -270,10 +272,16 @@ public class ClerkPaymentReportServiceTest {
     assertAmount("110", report.organizerSummaries().get(0).organizerCompensation());
   }
 
-  @Test
-  public void testFreeFullRegistrationIsIncludedWithoutCompensation() {
+  @ParameterizedTest
+  @CsvSource({ "YLIN, fin, 120", "YLIN, swe, 120", "KESKI, fin, 110", "KESKI, swe, 110" })
+  public void testFreeFullRegistrationReceivesNormalCompensation(
+    final String level,
+    final String language,
+    final String expectedCompensation
+  ) {
     final Organizer organizer = persistOrganizer(ORGANIZER_OID);
-    final ExamSession session = persistExamSession(organizer, persistExamDate(ExamSessionType.FULL), "KESKI");
+    final ExamSession session = persistExamSession(organizer, persistExamDate(ExamSessionType.FULL), level);
+    session.setLanguage(language);
     final Registration free = persistRegistration(
       persistPerson("1.2.3.4.5", "Free", "Full"),
       session,
@@ -286,9 +294,10 @@ public class ClerkPaymentReportServiceTest {
     assertEquals(1, report.rows().size());
     assertSubtests(report.rows().get(0), 1, 1, 1, 1);
     assertNull(report.rows().get(0).reference());
-    assertAmount("0", report.rows().get(0).organizerCompensation());
+    assertNull(report.rows().get(0).paidAt());
+    assertAmount(expectedCompensation, report.rows().get(0).organizerCompensation());
     assertEquals(1, report.organizerSummaries().get(0).registrationCount());
-    assertAmount("0", report.organizerSummaries().get(0).organizerCompensation());
+    assertAmount(expectedCompensation, report.organizerSummaries().get(0).organizerCompensation());
     assertEquals("KOSKI", report.rows().get(0).frSource());
     assertEquals(true, report.rows().get(0).frMatriculationExam());
     assertEquals(false, report.rows().get(0).frIsForeign());
@@ -364,9 +373,9 @@ public class ClerkPaymentReportServiceTest {
     assertEquals(true, row.frHigherEducationConcluded());
     assertEquals(true, row.frHigherEducationEnrolled());
     assertSubtests(row, 1, 0, 1, 0);
-    assertAmount("0", row.organizerCompensation());
+    assertAmount("75", row.organizerCompensation());
     assertEquals(2, report.organizerSummaries().get(0).registrationCount());
-    assertAmount("0", report.organizerSummaries().get(0).organizerCompensation());
+    assertAmount("75", report.organizerSummaries().get(0).organizerCompensation());
 
     final FreeRegistration sameSource = testEntityManager.find(FreeRegistration.class, freeSpeak.getId());
     sameSource.setSource(FreeRegistrationSource.KOSKI);
